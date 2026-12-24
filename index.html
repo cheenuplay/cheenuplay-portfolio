@@ -901,6 +901,92 @@
     }
     .reset-name-btn:hover { color: var(--mint); }
 
+    /* Minecraft Music Disc "Now Playing" Bar */
+    .mc-disc-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 115;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.68rem 1.05rem;
+      background: rgba(8, 12, 22, 0.92);
+      border: 2px solid rgba(16, 245, 160, 0.44);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.64), 0 0 26px rgba(16, 245, 160, 0.14);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.2, 1.35, 0.35, 1);
+      max-width: calc(100% - 1.6rem);
+    }
+    .mc-disc-bar.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .mc-disc-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      background: radial-gradient(circle, #0b1220 26%, #10f5a0 28%, #059669 52%, #111827 54%, #1f2937 100%);
+      border: 2px solid #0f172a;
+      animation: discSpin 2.6s linear infinite;
+      animation-play-state: paused;
+    }
+    .mc-disc-bar.playing .mc-disc-icon {
+      animation-play-state: running;
+    }
+    @keyframes discSpin { to { transform: rotate(360deg); } }
+    .mc-now-playing {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: clamp(0.55rem, 1.7vw, 0.66rem);
+      line-height: 1.45;
+      color: #a7f3d0;
+      text-shadow: 2px 2px 0 #020617;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      animation: mcDiscGlow 3.2s ease-in-out infinite;
+    }
+    @keyframes mcDiscGlow {
+      0%, 100% { color: #7ef7d4; }
+      33% { color: #93c5fd; }
+      66% { color: #fde68a; }
+    }
+    .mc-disc-btn {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      padding: 0.22rem 0.5rem;
+      border-radius: 6px;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+    .mc-disc-btn:hover { border-color: var(--mint); color: var(--mint); }
+    .mc-disc-link {
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      text-decoration: none;
+      flex: 0 0 auto;
+    }
+    .mc-disc-link:hover { color: var(--mint); }
+    #ytMusicWrap {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      left: -9999px;
+      bottom: 0;
+      overflow: hidden;
+      opacity: 0.01;
+      pointer-events: none;
+    }
+
     @media (max-width: 980px) {
       .hero { grid-template-columns: 1fr; padding-top: 3.4rem; }
       .stats { grid-template-columns: repeat(2, 1fr); }
@@ -938,7 +1024,7 @@
         <a href="#journey" class="hide-sm">Origin</a>
         <a href="#connect">Connect</a>
         <a href="#vault" class="hide-sm">Vault</a>
-        <button id="audioToggle" class="audio-btn" type="button" title="Toggle music / built-in ambient synth + UI sound">♪ Sound: Off</button>
+        <button id="audioToggle" class="audio-btn" type="button" title="Play/Pause: no title at all — cheenuplay (YouTube loop)">♪ Disc: Ready</button>
       </nav>
     </div>
   </header>
@@ -1166,7 +1252,7 @@
           <h2>Kept the classics from v1.</h2>
         </div>
         <p class="sec-sub">
-          Carrying over the IRL GeoGuessr photo from v1 — and keeping the sound button working anywhere via a built-in Web Audio ambient synth (plus local <code>Song.mp3</code> when running locally).
+          Carrying over the IRL GeoGuessr photo from v1 — and spinning my original YouTube track <em>"no title at all"</em> on loop as a Minecraft music disc!
         </p>
       </div>
 
@@ -1232,6 +1318,7 @@
         <a href="https://github.com/cheenuplay" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://www.youtube.com/BothBall" target="_blank" rel="noopener noreferrer">BothBall YT</a>
         <a href="https://www.youtube.com/@WikiIn.mp4" target="_blank" rel="noopener noreferrer">WikiIn.mp4 YT</a>
+        <a href="https://www.youtube.com/cheenuplay" target="_blank" rel="noopener noreferrer">cheenuplay YT</a>
         <a href="https://www.instagram.com/cheenuplay/" target="_blank" rel="noopener noreferrer">@cheenuplay</a>
         <a href="first_code_backup.html">First_Code (v0)</a>
         <button id="changeNameBtn" class="reset-name-btn" type="button">Change Name</button>
@@ -1284,9 +1371,14 @@
   </div>
   <div id="welcomeToast" class="welcome-toast" aria-live="polite"></div>
 
-  <audio id="bgAudio" loop preload="auto">
-    <source src="./Song.mp3" type="audio/mpeg" />
-  </audio>
+  <!-- Minecraft Music Disc "Now Playing" Bar + Looped YouTube Embed -->
+  <div id="mcDiscBar" class="mc-disc-bar" role="status" aria-live="polite">
+    <span class="mc-disc-icon" aria-hidden="true"></span>
+    <span id="mcNowPlaying" class="mc-now-playing">Now Playing: no title at all - cheenuplay</span>
+    <button id="mcDiscToggle" class="mc-disc-btn" type="button" aria-label="Play or pause music disc">Pause</button>
+    <a class="mc-disc-link" href="https://www.youtube.com/watch?v=zJzABQlQKXo" target="_blank" rel="noopener noreferrer" title="Open on YouTube">YT ↗</a>
+  </div>
+  <div id="ytMusicWrap" aria-hidden="true"><div id="ytMusicPlayer"></div></div>
 
   <script>
     const PROJECTS = [
@@ -1528,13 +1620,18 @@
     const modalBackdrop = document.getElementById("modalBackdrop");
     const modalClose = document.getElementById("modalClose");
 
-    // --- Sound Engine (Song.mp3 first, automatic Web Audio ambient synth + UI click fallback) ---
-    const bgAudio = document.getElementById("bgAudio");
+    // --- Music Disc Engine: YouTube "no title at all" by cheenuplay (looped) ---
+    const YT_VIDEO_ID = "zJzABQlQKXo";
     const audioBtn = document.getElementById("audioToggle");
+    const mcDiscBar = document.getElementById("mcDiscBar");
+    const mcNowPlaying = document.getElementById("mcNowPlaying");
+    const mcDiscToggle = document.getElementById("mcDiscToggle");
+
     let soundOn = false;
-    let soundMode = "none"; // "mp3" | "synth"
     let audioCtx = null;
-    let synthNodes = null;
+    let ytPlayer = null;
+    let ytReady = false;
+    let wantAutoPlay = false;
 
     function getAudioCtx() {
       if (!audioCtx) {
@@ -1553,94 +1650,127 @@
       osc.type = "triangle";
       osc.frequency.setValueAtTime(520, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.045);
-      g.gain.setValueAtTime(0.055, ctx.currentTime);
+      g.gain.setValueAtTime(0.04, ctx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.05);
       osc.connect(g).connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.055);
     }
 
-    function startAmbientSynth() {
-      const ctx = getAudioCtx();
-      if (!ctx) return false;
-      if (ctx.state === "suspended") ctx.resume();
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(0.0001, ctx.currentTime);
-      master.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 1.2);
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(420, ctx.currentTime);
-
-      // Chill dark chord pad (C2, G2, Eb3, Bb3)
-      const freqs = [65.41, 98.0, 155.56, 233.08];
-      const oscs = freqs.map((f, i) => {
-        const o = ctx.createOscillator();
-        o.type = i % 2 === 0 ? "sine" : "triangle";
-        o.frequency.setValueAtTime(f, ctx.currentTime);
-        o.detune.setValueAtTime((i - 1.5) * 4, ctx.currentTime);
-        o.connect(filter);
-        o.start();
-        return o;
-      });
-
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.frequency.setValueAtTime(0.11, ctx.currentTime);
-      lfoGain.gain.setValueAtTime(140, ctx.currentTime);
-      lfo.connect(lfoGain).connect(filter.frequency);
-      lfo.start();
-
-      filter.connect(master).connect(ctx.destination);
-      synthNodes = { oscs, lfo, master };
-      return true;
-    }
-
-    function stopAmbientSynth() {
-      if (!synthNodes || !audioCtx) return;
-      const { oscs, lfo, master } = synthNodes;
-      try {
-        master.gain.cancelScheduledValues(audioCtx.currentTime);
-        master.gain.setValueAtTime(master.gain.value, audioCtx.currentTime);
-        master.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
-        setTimeout(() => {
-          oscs.forEach(o => { try { o.stop(); } catch {} });
-          try { lfo.stop(); } catch {}
-        }, 350);
-      } catch {}
-      synthNodes = null;
-    }
-
-    audioBtn.addEventListener("click", async () => {
-      if (soundOn) {
-        soundOn = false;
-        if (soundMode === "mp3") bgAudio.pause();
-        if (soundMode === "synth") stopAmbientSynth();
-        soundMode = "none";
+    function updateDiscUI(playing, blocked = false) {
+      soundOn = playing;
+      if (playing) {
+        audioBtn.classList.add("playing");
+        audioBtn.textContent = "♪ Playing";
+        mcDiscBar.classList.add("show", "playing");
+        mcNowPlaying.textContent = "Now Playing: no title at all - cheenuplay";
+        mcDiscToggle.textContent = "Pause";
+      } else {
         audioBtn.classList.remove("playing");
-        audioBtn.textContent = "♪ Sound: Off";
+        audioBtn.textContent = blocked ? "♪ Play Disc" : "♪ Paused";
+        mcDiscBar.classList.remove("playing");
+        if (blocked) {
+          mcDiscBar.classList.add("show");
+          mcNowPlaying.textContent = "Click Play: no title at all - cheenuplay";
+        } else {
+          mcNowPlaying.textContent = "Paused: no title at all - cheenuplay";
+        }
+        mcDiscToggle.textContent = "Play";
+      }
+    }
+
+    function startMusicDisc() {
+      wantAutoPlay = true;
+      mcDiscBar.classList.add("show");
+      if (!ytReady || !ytPlayer) {
+        mcNowPlaying.textContent = "Now Playing: no title at all - cheenuplay";
+        mcDiscToggle.textContent = "Loading...";
         return;
       }
-
-      // Try local Song.mp3 first; fall back cleanly to built-in Web Audio ambient pad
       try {
-        bgAudio.volume = 0.5;
-        await bgAudio.play();
-        soundOn = true;
-        soundMode = "mp3";
-        audioBtn.classList.add("playing");
-        audioBtn.textContent = "♪ Song.mp3: On";
+        ytPlayer.unMute();
+        ytPlayer.setVolume(75);
+        ytPlayer.playVideo();
+        updateDiscUI(true);
       } catch {
-        if (startAmbientSynth()) {
-          soundOn = true;
-          soundMode = "synth";
-          audioBtn.classList.add("playing");
-          audioBtn.textContent = "♪ Synth: On";
-        } else {
-          audioBtn.textContent = "♪ Audio Blocked";
-        }
+        updateDiscUI(false, true);
       }
-    });
+    }
+
+    function pauseMusicDisc() {
+      wantAutoPlay = false;
+      if (ytReady && ytPlayer) {
+        try { ytPlayer.pauseVideo(); } catch {}
+      }
+      updateDiscUI(false);
+    }
+
+    function toggleMusicDisc() {
+      if (soundOn) pauseMusicDisc();
+      else startMusicDisc();
+    }
+
+    audioBtn.addEventListener("click", toggleMusicDisc);
+    mcDiscToggle.addEventListener("click", toggleMusicDisc);
+
+    // Load official YouTube IFrame API (looped continuously)
+    window.onYouTubeIframeAPIReady = function () {
+      ytPlayer = new YT.Player("ytMusicPlayer", {
+        height: "1",
+        width: "1",
+        videoId: YT_VIDEO_ID,
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          loop: 1,
+          playlist: YT_VIDEO_ID,
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1
+        },
+        events: {
+          onReady: () => {
+            ytReady = true;
+            if (wantAutoPlay) {
+              try {
+                ytPlayer.unMute();
+                ytPlayer.setVolume(75);
+                ytPlayer.playVideo();
+              } catch {
+                updateDiscUI(false, true);
+              }
+            }
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING) {
+              updateDiscUI(true);
+            } else if (e.data === YT.PlayerState.ENDED) {
+              ytPlayer.seekTo(0);
+              ytPlayer.playVideo();
+            } else if (e.data === YT.PlayerState.PAUSED && wantAutoPlay) {
+              updateDiscUI(false, true);
+            } else if (e.data === YT.PlayerState.PAUSED) {
+              updateDiscUI(false);
+            }
+          },
+          onError: () => {
+            updateDiscUI(false, true);
+          }
+        }
+      });
+    };
+    const ytScript = document.createElement("script");
+    ytScript.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(ytScript);
+
+    // Unlock music on first interaction if browser blocked autoplay on return visit
+    document.addEventListener("pointerdown", function unlockOnce(e) {
+      if (e.target.closest("#audioToggle") || e.target.closest("#mcDiscToggle")) return;
+      if (wantAutoPlay && ytReady && !soundOn) {
+        startMusicDisc();
+      }
+      document.removeEventListener("pointerdown", unlockOnce);
+    }, { once: true });
 
     // Vault graceful image fallback
     const vaultImg = document.getElementById("vaultImg");
@@ -1857,6 +1987,7 @@
         welcomeOverlay.classList.remove("open", "fade-out");
         welcomeAskBox.style.display = "block";
         welcomeGreetBox.style.display = "none";
+        startMusicDisc();
       }, 560);
     }
 
@@ -1881,6 +2012,7 @@
       welcomeToast.appendChild(span);
       welcomeToast.classList.add("show");
       fireConfetti(70);
+      startMusicDisc();
       setTimeout(() => welcomeToast.classList.remove("show"), 3200);
     }
 
