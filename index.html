@@ -6,7 +6,11 @@
   <title>cheenuplay — Builder, Coder &amp; Low-Spec Shipper</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://www.youtube.com" />
+  <link rel="preconnect" href="https://i.ytimg.com" />
+  <link rel="preconnect" href="https://www.google.com" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://www.youtube.com/iframe_api" async></script>
   <style>
     :root {
       --bg: #05080f;
@@ -1620,8 +1624,9 @@
     const modalBackdrop = document.getElementById("modalBackdrop");
     const modalClose = document.getElementById("modalClose");
 
-    // --- Music Disc Engine: YouTube "no title at all" by cheenuplay (looped) ---
+    // --- Music Disc Engine: YouTube "no title at all" by cheenuplay (looped, preloaded, 50% quieter) ---
     const YT_VIDEO_ID = "zJzABQlQKXo";
+    const DISC_VOLUME = 38; // 50% lower than previous 75
     const audioBtn = document.getElementById("audioToggle");
     const mcDiscBar = document.getElementById("mcDiscBar");
     const mcNowPlaying = document.getElementById("mcNowPlaying");
@@ -1631,6 +1636,8 @@
     let audioCtx = null;
     let ytPlayer = null;
     let ytReady = false;
+    let ytPreloading = false;
+    let ytPreloaded = false;
     let wantAutoPlay = false;
 
     function getAudioCtx() {
@@ -1650,7 +1657,7 @@
       osc.type = "triangle";
       osc.frequency.setValueAtTime(520, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(220, ctx.currentTime + 0.045);
-      g.gain.setValueAtTime(0.04, ctx.currentTime);
+      g.gain.setValueAtTime(0.025, ctx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.05);
       osc.connect(g).connect(ctx.destination);
       osc.start();
@@ -1681,6 +1688,7 @@
 
     function startMusicDisc() {
       wantAutoPlay = true;
+      ytPreloading = false;
       mcDiscBar.classList.add("show");
       if (!ytReady || !ytPlayer) {
         mcNowPlaying.textContent = "Now Playing: no title at all - cheenuplay";
@@ -1689,7 +1697,7 @@
       }
       try {
         ytPlayer.unMute();
-        ytPlayer.setVolume(75);
+        ytPlayer.setVolume(DISC_VOLUME);
         ytPlayer.playVideo();
         updateDiscUI(true);
       } catch {
@@ -1699,6 +1707,7 @@
 
     function pauseMusicDisc() {
       wantAutoPlay = false;
+      ytPreloading = false;
       if (ytReady && ytPlayer) {
         try { ytPlayer.pauseVideo(); } catch {}
       }
@@ -1713,8 +1722,8 @@
     audioBtn.addEventListener("click", toggleMusicDisc);
     mcDiscToggle.addEventListener("click", toggleMusicDisc);
 
-    // Load official YouTube IFrame API (looped continuously)
-    window.onYouTubeIframeAPIReady = function () {
+    function initYTPlayer() {
+      if (ytPlayer || !window.YT || !window.YT.Player) return;
       ytPlayer = new YT.Player("ytMusicPlayer", {
         height: "1",
         width: "1",
@@ -1731,37 +1740,64 @@
         events: {
           onReady: () => {
             ytReady = true;
+            ytPlayer.setVolume(DISC_VOLUME);
             if (wantAutoPlay) {
               try {
                 ytPlayer.unMute();
-                ytPlayer.setVolume(75);
+                ytPlayer.setVolume(DISC_VOLUME);
                 ytPlayer.playVideo();
               } catch {
                 updateDiscUI(false, true);
               }
+            } else if (!ytPreloaded) {
+              // Silent preload while user is reading / typing their name
+              try {
+                ytPreloading = true;
+                ytPlayer.mute();
+                ytPlayer.playVideo();
+              } catch {
+                ytPreloading = false;
+              }
             }
           },
           onStateChange: (e) => {
+            // Once muted preload starts buffering/playing, pause back at 0:00 ready for instant start!
+            if (ytPreloading && e.data === YT.PlayerState.PLAYING) {
+              ytPreloading = false;
+              ytPreloaded = true;
+              try {
+                ytPlayer.pauseVideo();
+                ytPlayer.seekTo(0, true);
+                ytPlayer.unMute();
+                ytPlayer.setVolume(DISC_VOLUME);
+              } catch {}
+              return;
+            }
             if (e.data === YT.PlayerState.PLAYING) {
+              ytPlayer.setVolume(DISC_VOLUME);
               updateDiscUI(true);
             } else if (e.data === YT.PlayerState.ENDED) {
               ytPlayer.seekTo(0);
               ytPlayer.playVideo();
             } else if (e.data === YT.PlayerState.PAUSED && wantAutoPlay) {
               updateDiscUI(false, true);
+            } else if (e.data === YT.PlayerState.PAUSED && ytPreloaded && !wantAutoPlay) {
+              // Stay quiet on initial ready state
             } else if (e.data === YT.PlayerState.PAUSED) {
               updateDiscUI(false);
             }
           },
           onError: () => {
+            ytPreloading = false;
             updateDiscUI(false, true);
           }
         }
       });
-    };
-    const ytScript = document.createElement("script");
-    ytScript.src = "https://www.youtube.com/iframe_api";
-    document.head.appendChild(ytScript);
+    }
+
+    // Handle both cases: API loads before or after this inline script
+    window.onYouTubeIframeAPIReady = initYTPlayer;
+    if (window.YT && window.YT.Player) initYTPlayer();
 
     // Unlock music on first interaction if browser blocked autoplay on return visit
     document.addEventListener("pointerdown", function unlockOnce(e) {
