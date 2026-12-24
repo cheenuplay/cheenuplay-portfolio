@@ -6,7 +6,7 @@
   <title>cheenuplay — Builder, Coder &amp; Low-Spec Shipper</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #05080f;
@@ -748,6 +748,159 @@
     }
     .reveal.in { opacity: 1; transform: translateY(0); }
 
+    /* Minecraft-style Welcome Overlay & Confetti */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 160;
+    }
+    .welcome-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(4, 7, 14, 0.9);
+      backdrop-filter: blur(14px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.4rem;
+      opacity: 1;
+      transition: opacity 0.55s ease;
+    }
+    .welcome-overlay.open { display: flex; }
+    .welcome-overlay.fade-out { opacity: 0; pointer-events: none; }
+    .mc-box {
+      width: min(560px, 100%);
+      text-align: center;
+      background: #0b1220;
+      border: 4px solid #334155;
+      box-shadow:
+        inset 0 0 0 3px #1e293b,
+        0 0 0 2px #020617,
+        0 26px 80px rgba(0, 0, 0, 0.72),
+        0 0 50px rgba(16, 245, 160, 0.14);
+      padding: 2.1rem 1.7rem;
+      position: relative;
+    }
+    .mc-font {
+      font-family: "Press Start 2P", var(--mono);
+      letter-spacing: 0.02em;
+      line-height: 1.45;
+      text-shadow: 3px 3px 0 #020617, 0 0 24px rgba(16, 245, 160, 0.35);
+    }
+    .mc-tag {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.65rem;
+      color: var(--mint);
+      margin-bottom: 1.1rem;
+      text-transform: uppercase;
+    }
+    .mc-title {
+      font-size: clamp(1.1rem, 3.6vw, 1.65rem);
+      color: var(--text);
+      margin-bottom: 0.85rem;
+    }
+    .mc-sub {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-bottom: 1.35rem;
+    }
+    .mc-form {
+      display: flex;
+      gap: 0.65rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .mc-input {
+      flex: 1 1 220px;
+      background: #05080f;
+      border: 3px solid #475569;
+      color: var(--text);
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.78rem;
+      padding: 0.85rem 0.95rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .mc-input:focus {
+      border-color: var(--mint);
+      box-shadow: 0 0 0 3px rgba(16, 245, 160, 0.16);
+    }
+    .mc-btn {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.72rem;
+      background: #10f5a0;
+      color: #03150e;
+      border: 3px solid #059669;
+      box-shadow: inset 0 -3px 0 #047857;
+      padding: 0.88rem 1.2rem;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .mc-btn:hover { filter: brightness(1.08); transform: translateY(-2px); }
+    .mc-btn:active { transform: translateY(1px); }
+    .mc-skip {
+      margin-top: 1.05rem;
+      background: none;
+      border: none;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .mc-skip:hover { color: var(--muted); }
+    .mc-greet-name {
+      display: block;
+      color: var(--mint);
+      font-size: clamp(1.35rem, 5vw, 2.25rem);
+      margin-top: 0.55rem;
+      word-break: break-word;
+      animation: mcPop 0.55s cubic-bezier(0.2, 1.45, 0.35, 1) both;
+    }
+    @keyframes mcPop {
+      0% { transform: scale(0.4) translateY(18px); opacity: 0; }
+      70% { transform: scale(1.08) translateY(-4px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .welcome-toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 120;
+      background: #0b1220;
+      border: 3px solid var(--mint);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(16, 245, 160, 0.2);
+      padding: 0.7rem 1.15rem;
+      color: var(--text);
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.68rem;
+      line-height: 1.5;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.2, 1.35, 0.35, 1);
+      max-width: calc(100% - 2rem);
+    }
+    .welcome-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .reset-name-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      cursor: pointer;
+      padding: 0;
+    }
+    .reset-name-btn:hover { color: var(--mint); }
+
     @media (max-width: 980px) {
       .hero { grid-template-columns: 1fr; padding-top: 3.4rem; }
       .stats { grid-template-columns: repeat(2, 1fr); }
@@ -1075,12 +1228,13 @@
 
     <footer>
       <span>© cheenuplay · Self-taught, low-spec, still shipping.</span>
-      <div style="display:flex; gap:1.1rem; flex-wrap:wrap;">
+      <div style="display:flex; gap:1.1rem; flex-wrap:wrap; align-items:center;">
         <a href="https://github.com/cheenuplay" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://www.youtube.com/BothBall" target="_blank" rel="noopener noreferrer">BothBall YT</a>
         <a href="https://www.youtube.com/@WikiIn.mp4" target="_blank" rel="noopener noreferrer">WikiIn.mp4 YT</a>
         <a href="https://www.instagram.com/cheenuplay/" target="_blank" rel="noopener noreferrer">@cheenuplay</a>
         <a href="first_code_backup.html">First_Code (v0)</a>
+        <button id="changeNameBtn" class="reset-name-btn" type="button">Change Name</button>
       </div>
     </footer>
   </main>
@@ -1105,6 +1259,30 @@
       <div id="modalActions" class="cta-row"></div>
     </div>
   </div>
+
+  <!-- Minecraft-style Welcome Overlay & Confetti -->
+  <canvas id="confettiCanvas"></canvas>
+  <div id="welcomeOverlay" class="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="mc-box" id="welcomeAskBox">
+      <div class="mc-tag">★ New Player Joined</div>
+      <h2 id="welcomeTitle" class="mc-font mc-title">WHAT'S YOUR NAME?</h2>
+      <p class="mc-sub">Saved only in your browser cache — never sent anywhere.</p>
+      <form id="welcomeForm" class="mc-form">
+        <input id="welcomeInput" class="mc-input" type="text" maxlength="24" placeholder="Steve..." autocomplete="given-name" required />
+        <button class="mc-btn" type="submit">SPAWN ▶</button>
+      </form>
+      <button id="welcomeSkip" class="mc-skip" type="button">Skip for now</button>
+    </div>
+    <div class="mc-box" id="welcomeGreetBox" style="display:none; cursor:pointer;" title="Click to enter">
+      <div class="mc-tag">★ Achievement Unlocked</div>
+      <div class="mc-font mc-title" style="font-size:clamp(0.95rem, 3vw, 1.35rem); color:var(--amber);">
+        WELCOME
+        <span id="welcomeGreetName" class="mc-greet-name"></span>
+      </div>
+      <p class="mc-sub" style="margin-top:1rem; margin-bottom:0; font-family:var(--mono); font-size:0.78rem;">Entering cheenuplay.dev…</p>
+    </div>
+  </div>
+  <div id="welcomeToast" class="welcome-toast" aria-live="polite"></div>
 
   <audio id="bgAudio" loop preload="auto">
     <source src="./Song.mp3" type="audio/mpeg" />
@@ -1578,6 +1756,165 @@
       });
     }, { threshold: 0.1 });
     document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+
+    // --- Minecraft-style Welcome Flow + Confetti (stored only in localStorage) ---
+    const VISITOR_KEY = "cheenuplay_visitor_name";
+    const welcomeOverlay = document.getElementById("welcomeOverlay");
+    const welcomeAskBox = document.getElementById("welcomeAskBox");
+    const welcomeGreetBox = document.getElementById("welcomeGreetBox");
+    const welcomeForm = document.getElementById("welcomeForm");
+    const welcomeInput = document.getElementById("welcomeInput");
+    const welcomeSkip = document.getElementById("welcomeSkip");
+    const welcomeGreetName = document.getElementById("welcomeGreetName");
+    const welcomeToast = document.getElementById("welcomeToast");
+    const changeNameBtn = document.getElementById("changeNameBtn");
+    const confettiCanvas = document.getElementById("confettiCanvas");
+    const cctx = confettiCanvas.getContext("2d");
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    resizeConfetti();
+    window.addEventListener("resize", resizeConfetti);
+
+    function fireConfetti(count = 140) {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const colors = ["#10f5a0", "#60a5fa", "#fbbf24", "#fb7185", "#c4b5fd", "#ffffff"];
+      const w = confettiCanvas.width;
+      const h = confettiCanvas.height;
+      const particles = Array.from({ length: count }, (_, i) => {
+        const fromLeft = i % 2 === 0;
+        const speed = 7 + Math.random() * 11;
+        const angle = fromLeft
+          ? (-Math.PI / 3) + (Math.random() - 0.5) * 0.8
+          : (-2 * Math.PI / 3) + (Math.random() - 0.5) * 0.8;
+        return {
+          x: fromLeft ? w * 0.12 : w * 0.88,
+          y: h * 0.72,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 3,
+          size: 7 + Math.random() * 9, // blocky Minecraft-style squares!
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          life: 1,
+          decay: 0.006 + Math.random() * 0.006
+        };
+      });
+
+      function tick() {
+        cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        let alive = 0;
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.28; // gravity
+          p.vx *= 0.992;
+          p.rot += p.vrot;
+          p.life -= p.decay;
+          if (p.life > 0 && p.y < confettiCanvas.height + 30) {
+            alive++;
+            cctx.save();
+            cctx.globalAlpha = Math.max(0, p.life);
+            cctx.translate(p.x, p.y);
+            cctx.rotate(p.rot);
+            cctx.fillStyle = p.color;
+            cctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+            cctx.restore();
+          }
+        }
+        if (alive > 0) requestAnimationFrame(tick);
+        else cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function playLevelUpChime() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        const t = ctx.currentTime + idx * 0.085;
+        osc.type = "square";
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.055, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.28);
+      });
+    }
+
+    let dismissTimer = null;
+    function closeWelcomeOverlay() {
+      if (dismissTimer) { clearTimeout(dismissTimer); dismissTimer = null; }
+      welcomeOverlay.classList.add("fade-out");
+      setTimeout(() => {
+        welcomeOverlay.classList.remove("open", "fade-out");
+        welcomeAskBox.style.display = "block";
+        welcomeGreetBox.style.display = "none";
+      }, 560);
+    }
+
+    function showGreeting(name) {
+      welcomeAskBox.style.display = "none";
+      welcomeGreetName.textContent = `${name}!`;
+      welcomeGreetBox.style.display = "block";
+      welcomeOverlay.classList.add("open");
+      fireConfetti(160);
+      playLevelUpChime();
+      if (dismissTimer) clearTimeout(dismissTimer);
+      dismissTimer = setTimeout(closeWelcomeOverlay, 2500);
+    }
+
+    function showReturningToast(name) {
+      welcomeToast.textContent = "";
+      const lead = document.createTextNode("WELCOME BACK, ");
+      const span = document.createElement("span");
+      span.style.color = "#10f5a0";
+      span.textContent = `${name}!`;
+      welcomeToast.appendChild(lead);
+      welcomeToast.appendChild(span);
+      welcomeToast.classList.add("show");
+      fireConfetti(70);
+      setTimeout(() => welcomeToast.classList.remove("show"), 3200);
+    }
+
+    function openNamePrompt() {
+      welcomeAskBox.style.display = "block";
+      welcomeGreetBox.style.display = "none";
+      welcomeOverlay.classList.remove("fade-out");
+      welcomeOverlay.classList.add("open");
+      welcomeInput.value = "";
+      setTimeout(() => welcomeInput.focus(), 60);
+    }
+
+    welcomeForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const name = welcomeInput.value.trim().slice(0, 24);
+      if (!name) return;
+      try { localStorage.setItem(VISITOR_KEY, name); } catch {}
+      showGreeting(name);
+    });
+
+    welcomeSkip.addEventListener("click", closeWelcomeOverlay);
+    welcomeGreetBox.addEventListener("click", closeWelcomeOverlay);
+    changeNameBtn.addEventListener("click", () => {
+      try { localStorage.removeItem(VISITOR_KEY); } catch {}
+      openNamePrompt();
+    });
+
+    let savedVisitor = null;
+    try { savedVisitor = localStorage.getItem(VISITOR_KEY); } catch {}
+    if (savedVisitor && savedVisitor.trim()) {
+      showReturningToast(savedVisitor.trim());
+    } else {
+      openNamePrompt();
+    }
 
     render("all");
   </script>
