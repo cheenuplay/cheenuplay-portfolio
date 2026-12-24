@@ -1,0 +1,8 @@
+# Local copyrighted audio track — kept out of public git history
+Song.mp3
+Minecraft.mp4
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
