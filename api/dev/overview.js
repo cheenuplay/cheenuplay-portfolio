@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     const [visitorsRes, subsRes, logsRes] = await Promise.all([
       supabase
         .from("portfolio_visitors")
-        .select("id, display_name, route, is_vip, visit_count, created_at, last_seen_at")
+        .select("id, display_name, route, is_vip, tags, hidden, visit_count, created_at, last_seen_at")
         .order("last_seen_at", { ascending: false })
         .limit(200),
       supabase

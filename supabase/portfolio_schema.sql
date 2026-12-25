@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS public.portfolio_visitors (
   display_name text NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 24),
   route text NOT NULL DEFAULT '/' CHECK (route IN ('/', '/home')),
   is_vip boolean NOT NULL DEFAULT false,
+  tags text[] NOT NULL DEFAULT '{}'::text[],
+  hidden boolean NOT NULL DEFAULT false,
   visit_count integer NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   last_seen_at timestamptz NOT NULL DEFAULT now()

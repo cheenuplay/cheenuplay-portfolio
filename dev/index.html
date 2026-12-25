@@ -75,6 +75,10 @@
     .tab-btn { font-family: var(--mono); font-size: 0.72rem; padding: 0.32rem 0.7rem; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--muted); cursor: pointer; }
     .tab-btn.active { background: var(--mint); border-color: var(--mint); color: #03150e; font-weight: 600; }
     .stat .split { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-top: 0.25rem; }
+    .tag-pill { display: inline-block; font-family: var(--mono); font-size: 0.65rem; padding: 0.14rem 0.45rem; border-radius: 6px; border: 1px solid rgba(96, 165, 250, 0.35); background: rgba(96, 165, 250, 0.1); color: #bfdbfe; margin: 0.18rem 0.22rem 0 0; }
+    tr.is-hidden td { opacity: 0.55; }
+    .row-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
+    .tab-btn.toggle-hidden.active { background: var(--amber); border-color: var(--amber); color: #1a1203; }
 
     .btn {
       font-family: var(--sans);
@@ -287,6 +291,7 @@
               <button class="tab-btn active" type="button" data-route="all">All</button>
               <button class="tab-btn" type="button" data-route="/">/ · cheenuplay</button>
               <button class="tab-btn" type="button" data-route="/home">/home · bothballs</button>
+              <button class="tab-btn toggle-hidden" id="showHiddenBtn" type="button" style="margin-left:auto;">Show Hidden (0)</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -345,6 +350,7 @@
     let currentToken = null;
     let allVisitors = [];
     let routeFilter = "all";
+    let showHidden = false;
     let lastSnapshot = null;
     const refreshStatus = document.getElementById("refreshStatus");
 
@@ -358,9 +364,14 @@
       const vBody = document.getElementById("visitorsBody");
       const vEmpty = document.getElementById("visitorsEmpty");
       vBody.textContent = "";
-      const list = routeFilter === "all"
-        ? allVisitors
-        : allVisitors.filter((v) => (v.route || "/") === routeFilter);
+      const hiddenCount = allVisitors.filter((v) => v.hidden).length;
+      const shBtn = document.getElementById("showHiddenBtn");
+      if (shBtn) shBtn.textContent = showHidden ? `Hide Hidden (${hiddenCount})` : `Show Hidden (${hiddenCount})`;
+      const list = allVisitors.filter((v) => {
+        if (!showHidden && v.hidden) return false;
+        if (routeFilter !== "all" && (v.route || "/") !== routeFilter) return false;
+        return true;
+      });
       if (!list.length) {
         vEmpty.classList.remove("hidden");
         return;
@@ -368,11 +379,21 @@
       vEmpty.classList.add("hidden");
       for (const v of list) {
         const tr = document.createElement("tr");
+        if (v.hidden) tr.classList.add("is-hidden");
         const tdName = document.createElement("td");
         tdName.appendChild(el("strong", v.display_name));
         if (v.is_vip) {
           tdName.appendChild(document.createTextNode(" "));
           tdName.appendChild(el("span", "VIP CAT", "badge amber"));
+        }
+        if (v.hidden) {
+          tdName.appendChild(document.createTextNode(" "));
+          tdName.appendChild(el("span", "HIDDEN", "badge rose"));
+        }
+        if (Array.isArray(v.tags) && v.tags.length) {
+          const tagRow = document.createElement("div");
+          for (const tg of v.tags) tagRow.appendChild(el("span", tg, "tag-pill"));
+          tdName.appendChild(tagRow);
         }
         const tdRoute = document.createElement("td");
         tdRoute.appendChild(routeBadge(v.route));
@@ -381,6 +402,24 @@
         tdPush.appendChild(el("span", v.has_push ? "ON" : "OFF", v.has_push ? "badge mint" : "badge"));
         const tdSeen = el("td", fmtTime(v.last_seen_at), "mono");
         const tdAct = document.createElement("td");
+        const actWrap = el("div", undefined, "row-actions");
+        const tagBtn = el("button", "Tag", "btn btn-sm");
+        tagBtn.type = "button";
+        tagBtn.addEventListener("click", async () => {
+          const cur = Array.isArray(v.tags) ? v.tags.join(", ") : "";
+          const input = window.prompt(`Tags for ${v.display_name} (comma-separated, max 8):`, cur);
+          if (input === null) return;
+          await updateVisitor(v.id, { tags: input });
+        });
+        actWrap.appendChild(tagBtn);
+
+        const hideBtn = el("button", v.hidden ? "Unhide" : "Hide", "btn btn-sm");
+        hideBtn.type = "button";
+        hideBtn.addEventListener("click", async () => {
+          await updateVisitor(v.id, { hidden: !v.hidden });
+        });
+        actWrap.appendChild(hideBtn);
+
         if (v.has_push) {
           const btn = el("button", "Target", "btn btn-sm");
           btn.type = "button";
@@ -388,20 +427,58 @@
             targetSelect.value = v.id;
             document.getElementById("pushTitle").focus();
           });
-          tdAct.appendChild(btn);
+          actWrap.appendChild(btn);
         }
+        tdAct.appendChild(actWrap);
         tr.append(tdName, tdRoute, tdVisits, tdPush, tdSeen, tdAct);
         vBody.appendChild(tr);
       }
     }
 
-    document.querySelectorAll("#routeFilters .tab-btn").forEach((btn) => {
+    async function updateVisitor(visitorId, patch) {
+      refreshStatus.style.color = "var(--muted)";
+      refreshStatus.textContent = "Saving…";
+      try {
+        const res = await fetch("/api/dev/visitor", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${currentToken}`,
+          },
+          body: JSON.stringify({ visitorId, ...patch }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          refreshStatus.style.color = "var(--rose)";
+          refreshStatus.textContent = json.error || "Save failed";
+          return;
+        }
+        const row = allVisitors.find((x) => x.id === visitorId);
+        if (row && json.visitor) {
+          row.tags = json.visitor.tags || [];
+          row.hidden = !!json.visitor.hidden;
+        }
+        refreshStatus.style.color = "var(--mint)";
+        refreshStatus.textContent = "Saved!";
+        renderVisitorsTable();
+      } catch {
+        refreshStatus.style.color = "var(--rose)";
+        refreshStatus.textContent = "Network error";
+      }
+    }
+
+    document.querySelectorAll("#routeFilters .tab-btn[data-route]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("#routeFilters .tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("#routeFilters .tab-btn[data-route]").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         routeFilter = btn.dataset.route;
         renderVisitorsTable();
       });
+    });
+    document.getElementById("showHiddenBtn").addEventListener("click", (e) => {
+      showHidden = !showHidden;
+      e.currentTarget.classList.toggle("active", showHidden);
+      renderVisitorsTable();
     });
 
     function fmtTime(iso) {
