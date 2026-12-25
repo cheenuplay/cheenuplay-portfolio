@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>cheenuplay — Builder, Coder &amp; Low-Spec Shipper</title>
+  <title>bothballs — Builder, Coder &amp; Low-Spec Shipper</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -444,11 +444,11 @@
     .card-link:hover { text-decoration: underline; }
     .more-hint { color: var(--dim); }
 
-    /* Connect grid */
+    /* Connect grid (2x2 balanced layout) */
     .connect-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.9rem;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.95rem;
     }
     .social-card {
       background: var(--card);
@@ -865,6 +865,24 @@
     }
     .reset-name-btn:hover { color: var(--mint); }
 
+    /* Hidden real-name Easter egg (intentionally looks like normal text — no hint/cursor) */
+    .name-egg { cursor: inherit; }
+    .name-egg-last {
+      display: inline-block;
+      max-width: 0;
+      opacity: 0;
+      overflow: hidden;
+      vertical-align: bottom;
+      white-space: nowrap;
+      transition: max-width 0.38s ease, opacity 0.38s ease, margin-left 0.38s ease;
+    }
+    .name-egg.revealed .name-egg-last {
+      max-width: 140px;
+      opacity: 1;
+      margin-left: 0.28em;
+      color: var(--mint);
+    }
+
     /* Minecraft Music Disc "Now Playing" Bar */
     .mc-disc-bar {
       position: fixed;
@@ -980,14 +998,14 @@
     <div class="container nav">
       <a href="#top" class="brand">
         <span class="brand-dot"></span>
-        <span>cheenuplay<span style="color:var(--mint)">.dev</span></span>
+        <span>bothballs<span style="color:var(--mint)">.dev</span></span>
       </a>
       <nav class="nav-links">
         <a href="#projects">Projects</a>
         <a href="#journey" class="hide-sm">Origin</a>
         <a href="#connect">Connect</a>
         <a href="#vault" class="hide-sm">Vault</a>
-        <button id="audioToggle" class="audio-btn" type="button" title="Play/Pause: no title at all — cheenuplay (YouTube loop)">♪ Disc: Ready</button>
+        <button id="audioToggle" class="audio-btn" type="button" title="Play/Pause: no title at all — bothballs">♪ Disc: Ready</button>
       </nav>
     </div>
   </header>
@@ -999,7 +1017,7 @@
         <div class="eyebrow">● India · Self-taught Builder · Shipping since Class 10</div>
         <h1>Building <span class="grad">wildly ambitious</span> software on a 5th-gen laptop.</h1>
         <p class="hero-copy">
-          I'm <strong>cheenuplay</strong>. I started with one sky-blue HTML file right after Class 10.
+          I'm <strong class="name-egg"><span class="name-egg-first">Saksham</span><span class="name-egg-last">Mishra</span></strong> (aka <strong>bothballs</strong>). I started with one sky-blue HTML file right after Class 10.
           Since then I've shipped behavioral fintech apps, school-PC-friendly 3D games, offline video engines,
           pranks, privacy-first chat software, and on-phone AI experiments — all on 8 GB RAM and no GPU.
         </p>
@@ -1013,15 +1031,15 @@
       <div class="terminal" aria-label="Builder specs terminal">
         <div class="term-bar">
           <div class="dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
-          <span>cheenuplay@laptop ~ neofetch</span>
+          <span>bothballs@laptop ~ neofetch</span>
         </div>
         <div class="term-body">
-          <div><span class="k">builder</span>   : cheenuplay</div>
+          <div><span class="k">builder</span>   : <span class="name-egg"><span class="name-egg-first">Saksham</span><span class="name-egg-last">Mishra</span></span></div>
+          <div><span class="k">handle</span>    : <span class="v">bothballs</span></div>
           <div><span class="k">origin</span>    : first_code.html (post Class 10)</div>
           <div><span class="k">cpu</span>       : <span class="w">Intel 5th-Gen (i3/i5-class)</span></div>
           <div><span class="k">ram</span>       : <span class="w">8 GB DDR3</span></div>
           <div><span class="k">gpu</span>       : <span class="w">none (integrated only)</span></div>
-          <div><span class="k">github</span>    : <span class="v">github.com/cheenuplay (mostly private)</span></div>
           <div><span class="k">flagship</span>  : <span class="v">SaveOS v1.5.6 → 1.6 (2AcS Beta)</span></div>
           <div><span class="k">status</span>    : shipping anyway<span class="caret"></span></div>
         </div>
@@ -1124,22 +1142,10 @@
           <div class="sec-tag">03 · Channels, Socials &amp; Contact</div>
           <h2>Where to find me.</h2>
         </div>
-        <p class="sec-sub">Separate lanes for builder stuff and chaotic personal stuff.</p>
+        <p class="sec-sub">YouTube, Instagram, and inbox — all in one place.</p>
       </div>
 
       <div class="connect-grid">
-        <div class="social-card">
-          <div class="social-top">
-            <span class="social-label">GitHub</span>
-            <span class="badge">Mostly Private</span>
-          </div>
-          <strong>github.com/cheenuplay</strong>
-          <p>Where my repos live — heads up, most of my projects are private right now.</p>
-          <div class="social-actions">
-            <a href="https://github.com/cheenuplay" target="_blank" rel="noopener noreferrer">Open Profile ↗</a>
-          </div>
-        </div>
-
         <div class="social-card">
           <div class="social-top">
             <span class="social-label">YouTube · Shorts Engine</span>
@@ -1166,23 +1172,11 @@
 
         <div class="social-card">
           <div class="social-top">
-            <span class="social-label">Instagram · Professional</span>
-            <span class="badge">Builder</span>
-          </div>
-          <strong>@cheenuplay</strong>
-          <p>Project updates, builds, and professional / collaboration DMs.</p>
-          <div class="social-actions">
-            <a href="https://www.instagram.com/cheenuplay/" target="_blank" rel="noopener noreferrer">Open Instagram ↗</a>
-          </div>
-        </div>
-
-        <div class="social-card">
-          <div class="social-top">
-            <span class="social-label">Instagram · Personal</span>
-            <span class="badge game">Personal</span>
+            <span class="social-label">Instagram</span>
+            <span class="badge game">@bothballs</span>
           </div>
           <strong>@bothballs</strong>
-          <p>Personal account — random life, gaming, and non-serious stuff.</p>
+          <p>Random life, gaming, builds, and casual DMs.</p>
           <div class="social-actions">
             <a href="https://www.instagram.com/bothballs/" target="_blank" rel="noopener noreferrer">Open Instagram ↗</a>
           </div>
@@ -1193,15 +1187,11 @@
             <span class="social-label">Email</span>
             <span class="badge live">Direct</span>
           </div>
-          <strong>Reach my inbox</strong>
-          <p style="font-family:var(--mono); font-size:0.78rem; color:#d7e3f4;">
-            Pro: cheenuplay@outlook.in<br />
-            Personal: bothballs@hotmail.com
-          </p>
+          <strong>bothballs@hotmail.com</strong>
+          <p>Drop a message anytime — feedback, collab ideas, or just to say hi.</p>
           <div class="social-actions" style="flex-wrap:wrap;">
-            <a href="mailto:cheenuplay@outlook.in">Mail Pro</a>
-            <button class="copy-btn" type="button" data-copy="cheenuplay@outlook.in">Copy Pro</button>
-            <button class="copy-btn" type="button" data-copy="bothballs@hotmail.com">Copy Personal</button>
+            <a href="mailto:bothballs@hotmail.com">Send Email</a>
+            <button class="copy-btn" type="button" data-copy="bothballs@hotmail.com">Copy Email</button>
           </div>
         </div>
       </div>
@@ -1222,7 +1212,7 @@
       <div class="vault">
         <div class="media-card">
           <div class="media-frame">
-            <img id="vaultImg" src="./Ind_Location.jpg" alt="IRL GeoGuessr location photo from cheenuplay's original page" />
+            <img id="vaultImg" src="./Ind_Location.jpg" alt="IRL GeoGuessr location photo from bothballs' original page" />
             <div class="media-fallback" id="imgFallback">
               <strong>Image not found here</strong>
               Keep <code>Ind_Location.jpg</code> in the same folder as <code>index.html</code> (or upload it when deploying).
@@ -1256,33 +1246,12 @@
       </div>
     </section>
 
-    <!-- Hardware Note -->
-    <section id="rig" class="reveal">
-      <div class="banner">
-        <div>
-          <div class="sec-tag" style="margin-bottom:0.35rem;">05 · The Hardware Limit</div>
-          <h3>Imagine what ships next with a real PC.</h3>
-          <p>
-            Every build on this page — local ONNX TTS mastering, 3D CSS frame piping, Three.js physics, Android Qwen/Gradle builds,
-            Next.js + Electron compiles — runs on an aging 5th-gen laptop with 8 GB RAM and no dedicated GPU.
-            A real workstation unlocks faster builds, real 3D/AI dev, and scaling SaveOS &amp; ChatOS properly.
-          </p>
-        </div>
-        <div class="cta-row">
-          <a href="https://saveos.vercel.app" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Try SaveOS Live ↗</a>
-          <a href="mailto:cheenuplay@outlook.in" class="btn btn-ghost">Email cheenuplay</a>
-        </div>
-      </div>
-    </section>
-
     <footer>
-      <span>© cheenuplay · Self-taught, low-spec, still shipping.</span>
+      <span>© <span class="name-egg"><span class="name-egg-first">Saksham</span><span class="name-egg-last">Mishra</span></span> (bothballs) · Self-taught, low-spec, still shipping.</span>
       <div style="display:flex; gap:1.1rem; flex-wrap:wrap; align-items:center;">
-        <a href="https://github.com/cheenuplay" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://www.youtube.com/BothBall" target="_blank" rel="noopener noreferrer">BothBall YT</a>
         <a href="https://www.youtube.com/@WikiIn.mp4" target="_blank" rel="noopener noreferrer">WikiIn.mp4 YT</a>
-        <a href="https://www.youtube.com/cheenuplay" target="_blank" rel="noopener noreferrer">cheenuplay YT</a>
-        <a href="https://www.instagram.com/cheenuplay/" target="_blank" rel="noopener noreferrer">@cheenuplay</a>
+        <a href="https://www.instagram.com/bothballs/" target="_blank" rel="noopener noreferrer">@bothballs</a>
         <a href="first_code_backup.html">First_Code (v0)</a>
         <button id="changeNameBtn" class="reset-name-btn" type="button">Change Name</button>
       </div>
@@ -1329,17 +1298,16 @@
         WELCOME
         <span id="welcomeGreetName" class="mc-greet-name"></span>
       </div>
-      <p class="mc-sub" style="margin-top:1rem; margin-bottom:0; font-family:var(--mono); font-size:0.78rem;">Entering cheenuplay.dev…</p>
+      <p class="mc-sub" style="margin-top:1rem; margin-bottom:0; font-family:var(--mono); font-size:0.78rem;">Entering bothballs.dev…</p>
     </div>
   </div>
   <div id="welcomeToast" class="welcome-toast" aria-live="polite"></div>
 
-  <!-- Minecraft Music Disc "Now Playing" Bar + Looped YouTube Embed -->
+  <!-- Minecraft Music Disc "Now Playing" Bar (credited to bothballs, no YT link button) -->
   <div id="mcDiscBar" class="mc-disc-bar" role="status" aria-live="polite">
     <span class="mc-disc-icon" aria-hidden="true"></span>
-    <span id="mcNowPlaying" class="mc-now-playing">Now Playing: no title at all - cheenuplay</span>
+    <span id="mcNowPlaying" class="mc-now-playing">Now Playing: no title at all - bothballs</span>
     <button id="mcDiscToggle" class="mc-disc-btn" type="button" aria-label="Play or pause music disc">Pause</button>
-    <a class="mc-disc-link" href="https://www.youtube.com/watch?v=zJzABQlQKXo" target="_blank" rel="noopener noreferrer" title="Open on YouTube">YT ↗</a>
   </div>
   <div id="ytMusicWrap" aria-hidden="true"><div id="ytMusicPlayer"></div></div>
 
@@ -1583,7 +1551,7 @@
     const modalBackdrop = document.getElementById("modalBackdrop");
     const modalClose = document.getElementById("modalClose");
 
-    // --- Music Disc Engine: YouTube "no title at all" by cheenuplay (looped, preloaded, 50% quieter) ---
+    // --- Music Disc Engine: "no title at all" by bothballs (looped, 50% quieter) ---
     const YT_VIDEO_ID = "zJzABQlQKXo";
     const DISC_VOLUME = 38; // 50% lower than previous 75
     const audioBtn = document.getElementById("audioToggle");
@@ -1629,7 +1597,7 @@
         audioBtn.classList.add("playing");
         audioBtn.textContent = "♪ Playing";
         mcDiscBar.classList.add("show", "playing");
-        mcNowPlaying.textContent = "Now Playing: no title at all - cheenuplay";
+        mcNowPlaying.textContent = "Now Playing: no title at all - bothballs";
         mcDiscToggle.textContent = "Pause";
       } else {
         audioBtn.classList.remove("playing");
@@ -1637,9 +1605,9 @@
         mcDiscBar.classList.remove("playing");
         if (blocked) {
           mcDiscBar.classList.add("show");
-          mcNowPlaying.textContent = "Click Play: no title at all - cheenuplay";
+          mcNowPlaying.textContent = "Click Play: no title at all - bothballs";
         } else {
-          mcNowPlaying.textContent = "Paused: no title at all - cheenuplay";
+          mcNowPlaying.textContent = "Paused: no title at all - bothballs";
         }
         mcDiscToggle.textContent = "Play";
       }
@@ -1651,7 +1619,7 @@
       loadYTApi();
       mcDiscBar.classList.add("show");
       if (!ytReady || !ytPlayer) {
-        mcNowPlaying.textContent = "Now Playing: no title at all - cheenuplay";
+        mcNowPlaying.textContent = "Now Playing: no title at all - bothballs";
         mcDiscToggle.textContent = "Loading...";
         return;
       }
@@ -1887,7 +1855,7 @@
     document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 
     // --- Minecraft-style Welcome Flow + Confetti (stored only in localStorage) ---
-    const VISITOR_KEY = "cheenuplay_visitor_name";
+    const VISITOR_KEY = "bothballs_visitor_name";
     const welcomeOverlay = document.getElementById("welcomeOverlay");
     const welcomeAskBox = document.getElementById("welcomeAskBox");
     const welcomeGreetBox = document.getElementById("welcomeGreetBox");
@@ -2039,6 +2007,14 @@
     } else {
       openNamePrompt();
     }
+
+    // Hidden Easter egg: clicking "Saksham" silently reveals "Mishra" across the page
+    document.querySelectorAll(".name-egg").forEach(el => {
+      el.addEventListener("click", () => {
+        document.querySelectorAll(".name-egg").forEach(n => n.classList.add("revealed"));
+        playClickTick();
+      });
+    });
 
     render("all");
   </script>
