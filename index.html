@@ -2356,6 +2356,110 @@
     audioBtn.addEventListener("click", smartToggleDisc);
     mcDiscToggle.addEventListener("click", smartToggleDisc);
 
+    // Vault graceful image fallback
+    const vaultImg = document.getElementById("vaultImg");
+    const imgFallback = document.getElementById("imgFallback");
+    vaultImg.addEventListener("error", () => {
+      vaultImg.style.display = "none";
+      imgFallback.style.display = "block";
+    });
+
+    function render(filter = "all") {
+      const list = filter === "all" ? PROJECTS : PROJECTS.filter(p => p.category === filter);
+      grid.innerHTML = list.map(p => `
+        <article class="card ${p.featured && filter === "all" ? "featured" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="Open details for ${p.title}">
+          <div class="card-top">
+            <span class="badge ${p.badgeClass}">${p.badge}</span>
+            <span class="card-icon">${p.icon}</span>
+          </div>
+          <h3>${p.title}</h3>
+          <p>${p.short}</p>
+          ${p.story ? `<div class="story-pill ${p.storyStyle || ""}">${p.story}</div>` : ""}
+          <div class="chips">${p.stack.map(s => `<span class="chip">${s}</span>`).join("")}</div>
+          <div class="card-foot">
+            ${p.link
+              ? `<a class="card-link" href="${p.link}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${p.linkLabel}</a>`
+              : `<span class="more-hint">Local / Desktop build</span>`}
+            <span class="more-hint">Details →</span>
+          </div>
+        </article>
+      `).join("");
+
+      grid.querySelectorAll(".card").forEach(card => {
+        card.addEventListener("click", () => { playClickTick(); openModal(card.dataset.id); });
+        card.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playClickTick(); openModal(card.dataset.id); }
+        });
+      });
+    }
+
+    function openModal(id) {
+      const p = PROJECTS.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById("modalBadge").className = `badge ${p.badgeClass}`;
+      document.getElementById("modalBadge").textContent = `${p.badge} · ${p.icon}`;
+      document.getElementById("modalTitle").textContent = p.title;
+      document.getElementById("modalDesc").textContent = p.desc;
+      const storyBox = document.getElementById("modalStoryBox");
+      if (p.story) {
+        storyBox.style.display = "block";
+        document.getElementById("modalStoryText").textContent = p.story;
+      } else {
+        storyBox.style.display = "none";
+      }
+      document.getElementById("modalHighlights").innerHTML = p.highlights.map(h => `<li>${h}</li>`).join("");
+      document.getElementById("modalChips").innerHTML = p.stack.map(s => `<span class="chip">${s}</span>`).join("");
+      document.getElementById("modalActions").innerHTML = p.link
+        ? `<a class="btn btn-primary" href="${p.link}" target="_blank" rel="noopener noreferrer">${p.linkLabel}</a><button class="btn btn-ghost" type="button" onclick="closeModal()">Close</button>`
+        : `<button class="btn btn-primary" type="button" onclick="closeModal()">Done</button>`;
+      modalBackdrop.classList.add("open");
+    }
+
+    function closeModal() {
+      playClickTick();
+      modalBackdrop.classList.remove("open");
+    }
+
+    modalClose.addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", e => { if (e.target === modalBackdrop) closeModal(); });
+    window.addEventListener("keydown", e => { if (e.key === "Escape" && modalBackdrop.classList.contains("open")) closeModal(); });
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        playClickTick();
+        filterBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        render(btn.dataset.filter);
+      });
+    });
+
+    // Copy buttons for emails
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        playClickTick();
+        const text = btn.dataset.copy;
+        const orig = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied ✓";
+        } catch {
+          btn.textContent = text;
+        }
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      });
+    });
+
+    // Disabled heavy cursor spotlight for smooth 60 FPS on integrated GPUs
+
+    // Scroll reveals
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.1 });
+    document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+
+
     // --- Minecraft-style Welcome Flow + Confetti (stored only in localStorage) ---
     const VISITOR_KEY = "cheenuplay_visitor_name";
     const welcomeOverlay = document.getElementById("welcomeOverlay");
