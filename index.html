@@ -909,6 +909,20 @@
       pointer-events: auto;
       transform: translateX(-50%) translateY(0);
     }
+    .mc-disc-bar.dust-out {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) scale(0.86);
+      transition: opacity 0.42s ease, transform 0.42s ease;
+    }
+    .audio-btn.absorb-pulse {
+      animation: absorbPop 0.35s ease;
+    }
+    @keyframes absorbPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.16); border-color: var(--mint); color: var(--mint); }
+      100% { transform: scale(1); }
+    }
     .mc-disc-icon {
       width: 18px;
       height: 18px;
@@ -1618,6 +1632,112 @@
     let ytPreloading = false;
     let ytPreloaded = false;
     let wantAutoPlay = false;
+    let discHideTimer = null;
+    let hasShownDiscOnce = false; // First play uses 5-9s RNG; replays after pause use exact 7s
+    let discWasPaused = false;
+    let discAnimToken = 0;
+
+    function clearDiscTimer() {
+      if (discHideTimer) { clearTimeout(discHideTimer); discHideTimer = null; }
+    }
+
+    function spawnDiscDust(mode) {
+      // mode: "toNav" (bar -> nav button) | "fromNav" (nav button -> bar)
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const canvas = document.getElementById("confettiCanvas");
+      const btn = document.getElementById("audioToggle");
+      const bar = document.getElementById("mcDiscBar");
+      if (!canvas || !btn || !bar) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const token = ++discAnimToken;
+      const br = bar.getBoundingClientRect();
+      const nr = btn.getBoundingClientRect();
+      const bx = br.width > 0 ? br.left : window.innerWidth / 2 - 160;
+      const by = br.height > 0 ? br.top : window.innerHeight - 64;
+      const bw = br.width > 0 ? br.width : 320;
+      const bh = br.height > 0 ? br.height : 40;
+      const nx = nr.left + nr.width / 2;
+      const ny = nr.top + nr.height / 2;
+
+      const colors = ["#10f5a0", "#7ef7d4", "#60a5fa", "#fde68a", "#cbd5e1"];
+      const count = 48; // lightweight integer pixel squares for smooth i5 5th-gen FPS
+      const parts = Array.from({ length: count }, (_, i) => {
+        const px = bx + Math.random() * bw;
+        const py = by + Math.random() * bh;
+        const sx = mode === "toNav" ? px : nx + (Math.random() - 0.5) * 18;
+        const sy = mode === "toNav" ? py : ny + (Math.random() - 0.5) * 12;
+        const tx = mode === "toNav" ? nx : px;
+        const ty = mode === "toNav" ? ny : py;
+        return {
+          sx, sy, tx, ty,
+          arc: (Math.random() - 0.5) * 70,
+          size: 4 + ((i % 3) * 2),
+          color: colors[i % colors.length],
+          delay: Math.random() * 0.18
+        };
+      });
+
+      const start = performance.now();
+      const duration = 680;
+      function frame(now) {
+        if (token !== discAnimToken) return;
+        const tAll = (now - start) / duration;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let active = 0;
+        for (const p of parts) {
+          const lt = (tAll - p.delay) / (1 - p.delay);
+          if (lt <= 0) { active++; continue; }
+          if (lt >= 1) continue;
+          active++;
+          const ease = 1 - Math.pow(1 - lt, 3);
+          const x = p.sx + (p.tx - p.sx) * ease + Math.sin(ease * Math.PI) * p.arc;
+          const y = p.sy + (p.ty - p.sy) * ease - Math.sin(ease * Math.PI) * 38;
+          ctx.globalAlpha = mode === "toNav" ? (1 - lt * 0.85) : Math.min(1, lt * 1.4);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(x | 0, y | 0, p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+        if (active > 0) {
+          requestAnimationFrame(frame);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          if (mode === "toNav") {
+            btn.classList.remove("absorb-pulse");
+            void btn.offsetWidth;
+            btn.classList.add("absorb-pulse");
+          }
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function dissolveDiscToNav() {
+      clearDiscTimer();
+      mcDiscBar.classList.add("dust-out");
+      spawnDiscDust("toNav");
+      setTimeout(() => {
+        if (mcDiscBar.classList.contains("dust-out")) {
+          mcDiscBar.classList.remove("show", "dust-out");
+        }
+      }, 420);
+    }
+
+    function revealDiscBar(useFixed7s) {
+      clearDiscTimer();
+      mcDiscBar.classList.remove("dust-out");
+      const wasHidden = !mcDiscBar.classList.contains("show");
+      if (wasHidden && useFixed7s) {
+        spawnDiscDust("fromNav");
+      }
+      mcDiscBar.classList.add("show");
+      // First play: random 5–9 sec. Re-play after pause: exact 7 sec (no RNG).
+      const delayMs = useFixed7s ? 7000 : (5000 + Math.random() * 4000);
+      discHideTimer = setTimeout(() => {
+        dissolveDiscToNav();
+      }, delayMs);
+    }
 
     function getAudioCtx() {
       if (!audioCtx) {
@@ -1644,22 +1764,33 @@
     }
 
     function updateDiscUI(playing, blocked = false) {
+      const prevPlaying = soundOn;
       soundOn = playing;
       if (playing) {
         audioBtn.classList.add("playing");
         audioBtn.textContent = "♪ Playing";
-        mcDiscBar.classList.add("show", "playing");
+        mcDiscBar.classList.add("playing");
         mcNowPlaying.textContent = "Now Playing: no title at all - cheenuplay";
         mcDiscToggle.textContent = "Pause";
+        if (!prevPlaying) {
+          const isReplayAfterPause = hasShownDiscOnce && discWasPaused;
+          hasShownDiscOnce = true;
+          discWasPaused = false;
+          revealDiscBar(isReplayAfterPause);
+        }
       } else {
         audioBtn.classList.remove("playing");
         audioBtn.textContent = blocked ? "♪ Play Disc" : "♪ Paused";
         mcDiscBar.classList.remove("playing");
         if (blocked) {
+          mcDiscBar.classList.remove("dust-out");
           mcDiscBar.classList.add("show");
           mcNowPlaying.textContent = "Click Play: no title at all - cheenuplay";
+          clearDiscTimer();
         } else {
           mcNowPlaying.textContent = "Paused: no title at all - cheenuplay";
+          discWasPaused = true;
+          clearDiscTimer();
         }
         mcDiscToggle.textContent = "Play";
       }
@@ -1669,17 +1800,29 @@
       wantAutoPlay = true;
       ytPreloading = false;
       loadYTApi();
-      mcDiscBar.classList.add("show");
+      const isReplay = hasShownDiscOnce && discWasPaused;
       if (!ytReady || !ytPlayer) {
         mcNowPlaying.textContent = "Now Playing: no title at all - cheenuplay";
         mcDiscToggle.textContent = "Loading...";
+        mcDiscBar.classList.remove("dust-out");
+        mcDiscBar.classList.add("show");
         return;
       }
       try {
         ytPlayer.unMute();
         ytPlayer.setVolume(DISC_VOLUME);
         ytPlayer.playVideo();
-        updateDiscUI(true);
+        if (!soundOn) {
+          hasShownDiscOnce = true;
+          discWasPaused = false;
+          soundOn = true;
+          audioBtn.classList.add("playing");
+          audioBtn.textContent = "♪ Playing";
+          mcDiscBar.classList.add("playing");
+          mcNowPlaying.textContent = "Now Playing: no title at all - cheenuplay";
+          mcDiscToggle.textContent = "Pause";
+          revealDiscBar(isReplay);
+        }
       } catch {
         updateDiscUI(false, true);
       }
@@ -1688,6 +1831,8 @@
     function pauseMusicDisc() {
       wantAutoPlay = false;
       ytPreloading = false;
+      discWasPaused = true;
+      clearDiscTimer();
       if (ytReady && ytPlayer) {
         try { ytPlayer.pauseVideo(); } catch {}
       }
