@@ -909,11 +909,11 @@
       pointer-events: auto;
       transform: translateX(-50%) translateY(0);
     }
-    .mc-disc-bar.dust-out {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateX(-50%) scale(0.86);
-      transition: opacity 0.42s ease, transform 0.42s ease;
+    .mc-disc-bar.assembling,
+    .mc-disc-bar.disintegrated {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: none !important;
     }
     .audio-btn.absorb-pulse {
       animation: absorbPop 0.35s ease;
@@ -1591,63 +1591,192 @@
       if (discHideTimer) { clearTimeout(discHideTimer); discHideTimer = null; }
     }
 
-    function spawnDiscDust(mode) {
-      // mode: "toNav" (bar -> nav button) | "fromNav" (nav button -> bar)
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    function sampleDiscBarTiles(rect, isCheenuLabel) {
+      // Lightweight offscreen rasterization of the actual music bar geometry (no external libs, fast on i5 5th-gen)
+      const w = Math.max(220, Math.round(rect.width));
+      const h = Math.max(38, Math.round(rect.height));
+      const off = document.createElement("canvas");
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext("2d");
+
+      octx.fillStyle = "#080c16";
+      octx.fillRect(0, 0, w, h);
+      octx.strokeStyle = "#10f5a0";
+      octx.lineWidth = 3;
+      octx.strokeRect(1.5, 1.5, w - 3, h - 3);
+
+      octx.fillStyle = "#1f2937";
+      octx.beginPath();
+      octx.arc(24, h / 2, 9, 0, Math.PI * 2);
+      octx.fill();
+      octx.fillStyle = "#10f5a0";
+      octx.beginPath();
+      octx.arc(24, h / 2, 5, 0, Math.PI * 2);
+      octx.fill();
+      octx.fillStyle = "#0b1220";
+      octx.beginPath();
+      octx.arc(24, h / 2, 2.2, 0, Math.PI * 2);
+      octx.fill();
+
+      const textRight = w - (isCheenuLabel ? 98 : 66);
+      const label = mcNowPlaying.textContent || "Now Playing: no title at all";
+      octx.font = "bold 9px monospace";
+      octx.fillStyle = soundOn ? "#7ef7d4" : "#93c5fd";
+      octx.textBaseline = "middle";
+      octx.fillText(label.slice(0, 42), 42, h / 2, Math.max(80, textRight - 44));
+
+      const btnX = w - (isCheenuLabel ? 92 : 60);
+      octx.fillStyle = "#1e293b";
+      octx.fillRect(btnX, h / 2 - 10, 48, 20);
+      octx.strokeStyle = "#475569";
+      octx.lineWidth = 1;
+      octx.strokeRect(btnX, h / 2 - 10, 48, 20);
+      octx.fillStyle = "#eef3fb";
+      octx.font = "bold 9px monospace";
+      octx.fillText(mcDiscToggle.textContent || "Play", btnX + 8, h / 2, 34);
+
+      if (isCheenuLabel) {
+        octx.fillStyle = "#94a3b8";
+        octx.fillText("YT", w - 34, h / 2, 22);
+      }
+
+      const step = 6;
+      const imgData = octx.getImageData(0, 0, w, h).data;
+      const tiles = [];
+      for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+          const sx = Math.min(w - 1, x + 2);
+          const sy = Math.min(h - 1, y + 2);
+          const idx = (sy * w + sx) * 4;
+          const r = imgData[idx];
+          const g = imgData[idx + 1];
+          const b = imgData[idx + 2];
+          const isDark = (r + g + b) < 90;
+          if (isDark && ((x + y) % 12 !== 0)) continue;
+          const color = isDark
+            ? "rgb(40, 56, 82)"
+            : `rgb(${r}, ${g}, ${b})`;
+          tiles.push({
+            rx: x,
+            ry: y,
+            w: Math.min(step - 1, w - x),
+            h: Math.min(step - 1, h - y),
+            color
+          });
+        }
+      }
+      return tiles;
+    }
+
+    function spawnDiscDust(mode, onDone) {
       const canvas = document.getElementById("confettiCanvas");
       const btn = document.getElementById("audioToggle");
       const bar = document.getElementById("mcDiscBar");
-      if (!canvas || !btn || !bar) return;
+      if (!canvas || !btn || !bar || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (onDone) onDone();
+        return;
+      }
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      if (!ctx) { if (onDone) onDone(); return; }
 
       const token = ++discAnimToken;
+      const hadShow = bar.classList.contains("show");
+      if (!hadShow) {
+        bar.classList.add("show", "assembling");
+      }
       const br = bar.getBoundingClientRect();
       const nr = btn.getBoundingClientRect();
-      const bx = br.width > 0 ? br.left : window.innerWidth / 2 - 160;
-      const by = br.height > 0 ? br.top : window.innerHeight - 64;
-      const bw = br.width > 0 ? br.width : 320;
-      const bh = br.height > 0 ? br.height : 40;
       const nx = nr.left + nr.width / 2;
       const ny = nr.top + nr.height / 2;
+      const isCheenuLabel = !!bar.querySelector(".mc-disc-link");
+      const rawTiles = sampleDiscBarTiles(br, isCheenuLabel);
 
-      const colors = ["#10f5a0", "#7ef7d4", "#60a5fa", "#fde68a", "#cbd5e1"];
-      const count = 48; // lightweight integer pixel squares for smooth i5 5th-gen FPS
-      const parts = Array.from({ length: count }, (_, i) => {
-        const px = bx + Math.random() * bw;
-        const py = by + Math.random() * bh;
-        const sx = mode === "toNav" ? px : nx + (Math.random() - 0.5) * 18;
-        const sy = mode === "toNav" ? py : ny + (Math.random() - 0.5) * 12;
-        const tx = mode === "toNav" ? nx : px;
-        const ty = mode === "toNav" ? ny : py;
+      bar.classList.add(mode === "toNav" ? "disintegrated" : "assembling");
+
+      const parts = rawTiles.map((t) => {
+        const bx = br.left + t.rx;
+        const by = br.top + t.ry;
+        const normX = t.rx / Math.max(1, br.width);
+        const scatterX = (Math.random() - 0.5) * 44;
+        const scatterY = (Math.random() - 0.3) * 32 - 14;
         return {
-          sx, sy, tx, ty,
-          arc: (Math.random() - 0.5) * 70,
-          size: 4 + ((i % 3) * 2),
-          color: colors[i % colors.length],
-          delay: Math.random() * 0.18
+          bx, by,
+          mx: bx + scatterX,
+          my: by + scatterY,
+          nx: nx + (Math.random() - 0.5) * 14,
+          ny: ny + (Math.random() - 0.5) * 10,
+          w: t.w,
+          h: t.h,
+          color: t.color,
+          delay: (1 - normX) * 0.22 + Math.random() * 0.14
         };
       });
 
       const start = performance.now();
-      const duration = 680;
+      const duration = mode === "toNav" ? 980 : 920;
+
       function frame(now) {
         if (token !== discAnimToken) return;
-        const tAll = (now - start) / duration;
+        const elapsed = (now - start) / duration;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         let active = 0;
+
         for (const p of parts) {
-          const lt = (tAll - p.delay) / (1 - p.delay);
-          if (lt <= 0) { active++; continue; }
-          if (lt >= 1) continue;
+          const lt = (elapsed - p.delay) / (1 - p.delay);
+          if (lt <= 0) {
+            active++;
+            if (mode === "toNav") {
+              ctx.globalAlpha = 1;
+              ctx.fillStyle = p.color;
+              ctx.fillRect(p.bx | 0, p.by | 0, p.w, p.h);
+            }
+            continue;
+          }
+          if (lt >= 1) {
+            if (mode === "fromNav") {
+              ctx.globalAlpha = 1;
+              ctx.fillStyle = p.color;
+              ctx.fillRect(p.bx | 0, p.by | 0, p.w, p.h);
+            }
+            continue;
+          }
           active++;
-          const ease = 1 - Math.pow(1 - lt, 3);
-          const x = p.sx + (p.tx - p.sx) * ease + Math.sin(ease * Math.PI) * p.arc;
-          const y = p.sy + (p.ty - p.sy) * ease - Math.sin(ease * Math.PI) * 38;
-          ctx.globalAlpha = mode === "toNav" ? (1 - lt * 0.85) : Math.min(1, lt * 1.4);
+          let x, y, alpha;
+          if (mode === "toNav") {
+            if (lt < 0.32) {
+              const k = lt / 0.32;
+              const e = 1 - (1 - k) * (1 - k);
+              x = p.bx + (p.mx - p.bx) * e;
+              y = p.by + (p.my - p.by) * e;
+              alpha = 1;
+            } else {
+              const k = (lt - 0.32) / 0.68;
+              const e = k * k * (3 - 2 * k);
+              x = p.mx + (p.nx - p.mx) * e;
+              y = p.my + (p.ny - p.my) * e - Math.sin(e * Math.PI) * 26;
+              alpha = Math.max(0, 1 - k * 0.9);
+            }
+          } else {
+            if (lt < 0.66) {
+              const k = lt / 0.66;
+              const e = 1 - Math.pow(1 - k, 2.2);
+              x = p.nx + (p.mx - p.nx) * e;
+              y = p.ny + (p.my - p.ny) * e - Math.sin(e * Math.PI) * 28;
+              alpha = Math.min(1, k * 1.6);
+            } else {
+              const k = (lt - 0.66) / 0.34;
+              const e = 1 - Math.pow(1 - k, 3);
+              x = p.mx + (p.bx - p.mx) * e;
+              y = p.my + (p.by - p.my) * e;
+              alpha = 1;
+            }
+          }
+          ctx.globalAlpha = alpha;
           ctx.fillStyle = p.color;
-          ctx.fillRect(x | 0, y | 0, p.size, p.size);
+          ctx.fillRect(x | 0, y | 0, p.w, p.h);
         }
+
         ctx.globalAlpha = 1;
         if (active > 0) {
           requestAnimationFrame(frame);
@@ -1658,6 +1787,7 @@
             void btn.offsetWidth;
             btn.classList.add("absorb-pulse");
           }
+          if (onDone) onDone();
         }
       }
       requestAnimationFrame(frame);
@@ -1665,28 +1795,41 @@
 
     function dissolveDiscToNav() {
       clearDiscTimer();
-      mcDiscBar.classList.add("dust-out");
-      spawnDiscDust("toNav");
-      setTimeout(() => {
-        if (mcDiscBar.classList.contains("dust-out")) {
-          mcDiscBar.classList.remove("show", "dust-out");
-        }
-      }, 420);
+      if (!mcDiscBar.classList.contains("show")) return;
+      spawnDiscDust("toNav", () => {
+        mcDiscBar.classList.remove("show", "disintegrated", "assembling");
+      });
+    }
+
+    function schedulePauseDissolve() {
+      clearDiscTimer();
+      if (mcDiscBar.classList.contains("show") && !mcDiscBar.classList.contains("disintegrated")) {
+        discHideTimer = setTimeout(() => {
+          dissolveDiscToNav();
+        }, 3000);
+      }
     }
 
     function revealDiscBar(useFixed7s) {
       clearDiscTimer();
-      mcDiscBar.classList.remove("dust-out");
-      const wasHidden = !mcDiscBar.classList.contains("show");
-      if (wasHidden && useFixed7s) {
-        spawnDiscDust("fromNav");
-      }
-      mcDiscBar.classList.add("show");
-      // First play: random 5–9 sec. Re-play after pause: exact 7 sec (no RNG).
+      const wasHidden = !mcDiscBar.classList.contains("show") || mcDiscBar.classList.contains("disintegrated");
+      mcDiscBar.classList.remove("disintegrated");
       const delayMs = useFixed7s ? 7000 : (5000 + Math.random() * 4000);
-      discHideTimer = setTimeout(() => {
-        dissolveDiscToNav();
-      }, delayMs);
+      if (wasHidden && useFixed7s) {
+        mcDiscBar.classList.add("show", "assembling");
+        spawnDiscDust("fromNav", () => {
+          mcDiscBar.classList.remove("assembling");
+          discHideTimer = setTimeout(() => {
+            dissolveDiscToNav();
+          }, delayMs);
+        });
+      } else {
+        mcDiscBar.classList.remove("assembling");
+        mcDiscBar.classList.add("show");
+        discHideTimer = setTimeout(() => {
+          dissolveDiscToNav();
+        }, delayMs);
+      }
     }
 
     function getAudioCtx() {
@@ -1733,14 +1876,14 @@
         audioBtn.textContent = blocked ? "♪ Play Disc" : "♪ Paused";
         mcDiscBar.classList.remove("playing");
         if (blocked) {
-          mcDiscBar.classList.remove("dust-out");
+          mcDiscBar.classList.remove("disintegrated", "assembling");
           mcDiscBar.classList.add("show");
           mcNowPlaying.textContent = "Click Play: no title at all - bothballs";
           clearDiscTimer();
         } else {
           mcNowPlaying.textContent = "Paused: no title at all - bothballs";
           discWasPaused = true;
-          clearDiscTimer();
+          schedulePauseDissolve();
         }
         mcDiscToggle.textContent = "Play";
       }
@@ -1754,7 +1897,7 @@
       if (!ytReady || !ytPlayer) {
         mcNowPlaying.textContent = "Now Playing: no title at all - bothballs";
         mcDiscToggle.textContent = "Loading...";
-        mcDiscBar.classList.remove("dust-out");
+        mcDiscBar.classList.remove("disintegrated", "assembling");
         mcDiscBar.classList.add("show");
         return;
       }
