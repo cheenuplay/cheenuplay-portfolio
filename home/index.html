@@ -868,16 +868,32 @@
     .reset-name-btn:hover { color: var(--mint); }
     .chaos-btn {
       background: rgba(251, 191, 36, 0.08);
-      border: 1px solid rgba(251, 191, 36, 0.34);
+      border: 1px solid rgba(251, 191, 36, 0.38);
       color: var(--amber);
       font-family: var(--mono);
       font-size: 0.72rem;
-      padding: 0.28rem 0.65rem;
+      padding: 0.38rem 0.68rem;
       border-radius: 999px;
       cursor: pointer;
+      white-space: nowrap;
+      animation: chaosGlow 5.5s ease-in-out infinite;
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    @keyframes chaosGlow {
+      0%, 72%, 100% {
+        box-shadow: 0 0 0 rgba(251, 191, 36, 0);
+        border-color: rgba(251, 191, 36, 0.38);
+      }
+      84% {
+        box-shadow: 0 0 14px rgba(251, 191, 36, 0.52);
+        border-color: #fbbf24;
+        background: rgba(251, 191, 36, 0.16);
+      }
     }
     .chaos-btn:hover { border-color: var(--amber); }
     .chaos-btn.on {
+      animation: none;
+      box-shadow: none;
       background: rgba(16, 245, 160, 0.12);
       border-color: var(--mint);
       color: var(--mint);
@@ -1056,6 +1072,7 @@
         <a href="#journey" class="hide-sm">Origin</a>
         <a href="#connect">Connect</a>
         <a href="#vault" class="hide-sm">Vault</a>
+        <button id="chaosBtn" class="chaos-btn" type="button" title="Optional goofy notifications from Saksham — turn off anytime">⚡ Alerts</button>
         <button id="audioToggle" class="audio-btn" type="button" title="Play/Pause: no title at all — bothballs">♪ Disc: Ready</button>
       </nav>
     </div>
@@ -1304,7 +1321,6 @@
         <a href="https://www.youtube.com/@WikiIn.mp4" target="_blank" rel="noopener noreferrer">WikiIn.mp4 YT</a>
         <a href="https://www.instagram.com/bothballs/" target="_blank" rel="noopener noreferrer">@bothballs</a>
         <a href="../first_code_backup.html">First_Code (v0)</a>
-        <button id="chaosBtn" class="chaos-btn" type="button" title="Optional goofy notifications from Saksham — turn off anytime">⚡ Chaos Alerts: Off</button>
         <button id="changeNameBtn" class="reset-name-btn" type="button">Change Name</button>
       </div>
     </footer>
@@ -1623,6 +1639,7 @@
     let ytPreloaded = false;
     let wantAutoPlay = false;
     let discHideTimer = null;
+    let discOverrideLabel = ""; // Temporary label (e.g. "Carter here") on first play
     let hasShownDiscOnce = false; // First play uses 5-9s RNG; replays after pause use exact 7s
     let discWasPaused = false;
     let discAnimToken = 0;
@@ -1854,7 +1871,12 @@
       clearDiscTimer();
       const wasHidden = !mcDiscBar.classList.contains("show") || mcDiscBar.classList.contains("disintegrated");
       mcDiscBar.classList.remove("disintegrated");
-      const delayMs = useFixed7s ? 7000 : (5000 + Math.random() * 4000);
+      const hasCarterLabel = !!discOverrideLabel;
+      if (hasCarterLabel) {
+        mcNowPlaying.textContent = discOverrideLabel;
+        discOverrideLabel = "";
+      }
+      const delayMs = hasCarterLabel ? 4500 : (useFixed7s ? 7000 : (5000 + Math.random() * 4000));
       if (wasHidden && useFixed7s) {
         mcDiscBar.classList.add("show", "assembling");
         spawnDiscDust("fromNav", () => {
@@ -1903,7 +1925,7 @@
         audioBtn.classList.add("playing");
         audioBtn.textContent = "♪ Playing";
         mcDiscBar.classList.add("playing");
-        mcNowPlaying.textContent = "Now Playing: no title at all - bothballs";
+        mcNowPlaying.textContent = discOverrideLabel || "Now Playing: no title at all - bothballs";
         mcDiscToggle.textContent = "Pause";
         if (!prevPlaying) {
           const isReplayAfterPause = hasShownDiscOnce && discWasPaused;
@@ -2300,9 +2322,13 @@
       }).catch(() => {});
     }
 
+    function isCarterVariant(name) {
+      return /carter|\bpcs?\b|carterpc/i.test(String(name || ""));
+    }
+
     function getVipCatMessage(name) {
       const n = String(name || "").toLowerCase();
-      if (n.includes("carter")) return "MEOW! CARTER SPAWNED! Hope u enjoy roasting the 8gb laptop.";
+      if (isCarterVariant(n)) return "MEOW! CARTER SPAWNED! Hope u enjoy roasting the 8gb laptop.";
       if (n.includes("bothballs")) return "MEOW! alternate universe me spotted.";
       return "";
     }
@@ -2310,6 +2336,9 @@
     function showGreeting(name) {
       welcomeAskBox.style.display = "none";
       welcomeGreetName.textContent = `${name}!`;
+      if (isCarterVariant(name)) {
+        discOverrideLabel = "Carter here";
+      }
       const vipMsg = getVipCatMessage(name);
       const vipWrap = document.getElementById("vipCatWrap");
       const vipSpeech = document.getElementById("vipSpeech");
@@ -2336,6 +2365,9 @@
 
     function showReturningToast(name) {
       welcomeToast.textContent = "";
+      if (isCarterVariant(name)) {
+        discOverrideLabel = "Carter here";
+      }
       const vip = !!getVipCatMessage(name);
       const lead = document.createTextNode(vip ? "VIP CAT: WELCOME BACK, " : "WELCOME BACK, ");
       const span = document.createElement("span");
@@ -2394,7 +2426,7 @@
     }
     function setChaosUI(on, label) {
       chaosBtn.classList.toggle("on", !!on);
-      chaosBtn.textContent = label || (on ? "⚡ Chaos Alerts: On" : "⚡ Chaos Alerts: Off");
+      chaosBtn.textContent = label || (on ? "⚡ Alerts: On" : "⚡ Alerts");
     }
     async function syncChaosState() {
       if (location.protocol === "file:" || !("serviceWorker" in navigator) || !("PushManager" in window)) return;

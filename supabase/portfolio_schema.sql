@@ -46,6 +46,23 @@ ALTER TABLE public.portfolio_push_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.portfolio_push_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.portfolio_admins ENABLE ROW LEVEL SECURITY;
 
+-- Table-level grants (required on projects where default Data API grants are disabled).
+-- anon stays completely revoked; service_role runs only inside Vercel API routes.
+REVOKE ALL ON public.portfolio_visitors FROM anon;
+REVOKE ALL ON public.portfolio_push_subscriptions FROM anon;
+REVOKE ALL ON public.portfolio_push_logs FROM anon;
+REVOKE ALL ON public.portfolio_admins FROM anon;
+
+GRANT ALL ON public.portfolio_visitors TO service_role;
+GRANT ALL ON public.portfolio_push_subscriptions TO service_role;
+GRANT ALL ON public.portfolio_push_logs TO service_role;
+GRANT ALL ON public.portfolio_admins TO service_role;
+
+GRANT SELECT ON public.portfolio_visitors TO authenticated;
+GRANT SELECT ON public.portfolio_push_subscriptions TO authenticated;
+GRANT SELECT ON public.portfolio_push_logs TO authenticated;
+GRANT SELECT ON public.portfolio_admins TO authenticated;
+
 -- Admin-only read policies (useful if querying via authenticated Supabase client)
 DROP POLICY IF EXISTS "portfolio_admins_read_self" ON public.portfolio_admins;
 CREATE POLICY "portfolio_admins_read_self" ON public.portfolio_admins

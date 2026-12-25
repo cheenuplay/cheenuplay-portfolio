@@ -25,10 +25,11 @@ export default async function handler(req, res) {
   }
 
   const lower = displayName.toLowerCase();
+  const isCarterLike = /carter|\bpcs?\b|carterpc/i.test(displayName);
   const isVip =
     route === "/home"
-      ? lower.includes("carter") || lower.includes("bothballs")
-      : lower.includes("carter") ||
+      ? isCarterLike || lower.includes("bothballs")
+      : isCarterLike ||
         lower.includes("cheenuplay") ||
         lower.includes("bothballs");
 
