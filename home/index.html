@@ -1631,7 +1631,7 @@
       if (discHideTimer) { clearTimeout(discHideTimer); discHideTimer = null; }
     }
 
-    function sampleDiscBarTiles(rect, isCheenuLabel) {
+    function sampleDiscBarTiles(rect, hasYtLink) {
       // Lightweight offscreen rasterization of the actual music bar geometry (no external libs, fast on i5 5th-gen)
       const w = Math.max(220, Math.round(rect.width));
       const h = Math.max(38, Math.round(rect.height));
@@ -1659,14 +1659,14 @@
       octx.arc(24, h / 2, 2.2, 0, Math.PI * 2);
       octx.fill();
 
-      const textRight = w - (isCheenuLabel ? 98 : 66);
+      const textRight = w - (hasYtLink ? 98 : 66);
       const label = mcNowPlaying.textContent || "Now Playing: no title at all";
       octx.font = "bold 9px monospace";
       octx.fillStyle = soundOn ? "#7ef7d4" : "#93c5fd";
       octx.textBaseline = "middle";
       octx.fillText(label.slice(0, 42), 42, h / 2, Math.max(80, textRight - 44));
 
-      const btnX = w - (isCheenuLabel ? 92 : 60);
+      const btnX = w - (hasYtLink ? 92 : 60);
       octx.fillStyle = "#1e293b";
       octx.fillRect(btnX, h / 2 - 10, 48, 20);
       octx.strokeStyle = "#475569";
@@ -1676,7 +1676,7 @@
       octx.font = "bold 9px monospace";
       octx.fillText(mcDiscToggle.textContent || "Play", btnX + 8, h / 2, 34);
 
-      if (isCheenuLabel) {
+      if (hasYtLink) {
         octx.fillStyle = "#94a3b8";
         octx.fillText("YT", w - 34, h / 2, 22);
       }
@@ -1729,8 +1729,8 @@
       const nr = btn.getBoundingClientRect();
       const nx = nr.left + nr.width / 2;
       const ny = nr.top + nr.height / 2;
-      const isCheenuLabel = !!bar.querySelector(".mc-disc-link");
-      const rawTiles = sampleDiscBarTiles(br, isCheenuLabel);
+      const hasYtLink = !!bar.querySelector(".mc-disc-link");
+      const rawTiles = sampleDiscBarTiles(br, hasYtLink);
 
       bar.classList.add(mode === "toNav" ? "disintegrated" : "assembling");
 
