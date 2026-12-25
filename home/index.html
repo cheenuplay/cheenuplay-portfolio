@@ -1967,12 +1967,8 @@
               } catch {
                 updateDiscUI(false, true);
               }
-            } else if (!ytPreloaded) {
-              // Lightweight cue only (avoids spinning up video decoder during welcome animation!)
+            } else {
               ytPreloaded = true;
-              try {
-                ytPlayer.cueVideoById(YT_VIDEO_ID);
-              } catch {}
             }
           },
           onStateChange: (e) => {
@@ -2024,13 +2020,10 @@
     }
 
     function scheduleYTLoad() {
-      if ("requestIdleCallback" in window) {
-        requestIdleCallback(() => loadYTApi(), { timeout: 2500 });
-      } else {
-        setTimeout(loadYTApi, 900);
-      }
+      // Start loading YT API right after first paint so it initializes in parallel with the welcome prompt
+      requestAnimationFrame(() => setTimeout(loadYTApi, 120));
     }
-    window.addEventListener("load", scheduleYTLoad, { once: true });
+    scheduleYTLoad();
 
     // Unlock music on first interaction if browser blocked autoplay on return visit
     document.addEventListener("pointerdown", function unlockOnce(e) {
@@ -2237,7 +2230,7 @@
         welcomeOverlay.classList.remove("open", "fade-out");
         welcomeAskBox.style.display = "block";
         welcomeGreetBox.style.display = "none";
-        startMusicDisc();
+        if (!soundOn && !discWasPaused) startMusicDisc();
       }, 560);
     }
 
@@ -2248,6 +2241,8 @@
       welcomeOverlay.classList.add("open");
       fireConfetti(70);
       playLevelUpChime();
+      // Start song right away on the user's click gesture (plays immediately even if welcome/confetti is still running!)
+      startMusicDisc();
       if (dismissTimer) clearTimeout(dismissTimer);
       dismissTimer = setTimeout(closeWelcomeOverlay, 2200);
     }
@@ -2283,7 +2278,7 @@
       showGreeting(name);
     });
 
-    welcomeSkip.addEventListener("click", closeWelcomeOverlay);
+    welcomeSkip.addEventListener("click", () => { startMusicDisc(); closeWelcomeOverlay(); });
     welcomeGreetBox.addEventListener("click", closeWelcomeOverlay);
     changeNameBtn.addEventListener("click", () => {
       try { localStorage.removeItem(VISITOR_KEY); } catch {}
