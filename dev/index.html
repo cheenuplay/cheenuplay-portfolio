@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>/dev — Portfolio Admin Console</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <style>
+    :root {
+      --bg: #05080f;
+      --card: #0b1220;
+      --card-2: #0f182a;
+      --border: rgba(148, 163, 184, 0.16);
+      --mint: #10f5a0;
+      --blue: #60a5fa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --text: #eef3fb;
+      --muted: #93a4bd;
+      --dim: #61738f;
+      --sans: "Space Grotesk", system-ui, -apple-system, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding-bottom: 3rem;
+    }
+    .container { width: min(1120px, calc(100% - 2rem)); margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: #070c16;
+      padding: 0.9rem 0;
+      margin-bottom: 2rem;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .brand img { width: 26px; height: 26px; }
+    .mono { font-family: var(--mono); }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.22rem 0.56rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.mint { color: var(--mint); border-color: rgba(16, 245, 160, 0.35); background: rgba(16, 245, 160, 0.08); }
+    .badge.amber { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
+    .badge.blue { color: var(--blue); border-color: rgba(96, 165, 250, 0.35); background: rgba(96, 165, 250, 0.08); }
+    .badge.rose { color: var(--rose); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.08); }
+
+    .btn {
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 0.86rem;
+      border-radius: 10px;
+      padding: 0.62rem 1rem;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .btn:hover { border-color: var(--mint); }
+    .btn-primary {
+      background: var(--mint);
+      border-color: var(--mint);
+      color: #03150e;
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { padding: 0.3rem 0.62rem; font-size: 0.74rem; font-family: var(--mono); border-radius: 7px; }
+
+    .login-wrap {
+      max-width: 440px;
+      margin: 4rem auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 2rem;
+    }
+    .login-wrap h1 { font-size: 1.55rem; margin-bottom: 0.35rem; }
+    .login-wrap p { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.4rem; }
+    .field { display: grid; gap: 0.35rem; margin-bottom: 0.95rem; }
+    .field label { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .field input, .field textarea, .field select {
+      background: #060a13;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 0.68rem 0.85rem;
+      font-family: var(--sans);
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--mint); }
+    .field textarea { resize: vertical; min-height: 82px; }
+
+    .status {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      margin-top: 0.75rem;
+      min-height: 1.2em;
+    }
+    .status.ok { color: var(--mint); }
+    .status.err { color: var(--rose); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.9rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.1rem 1.2rem;
+    }
+    .stat .num { font-size: 1.85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stat .lbl { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 1.2rem;
+      align-items: start;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem 1.35rem;
+      margin-bottom: 1.2rem;
+    }
+    .panel h2 {
+      font-size: 1.05rem;
+      margin-bottom: 0.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+    .panel .sub { color: var(--muted); font-size: 0.82rem; margin-bottom: 1rem; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td {
+      text-align: left;
+      padding: 0.62rem 0.55rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      vertical-align: middle;
+    }
+    th {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+    }
+    .empty { color: var(--dim); font-family: var(--mono); font-size: 0.8rem; padding: 1rem 0; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <img src="../favicon.svg" alt="cat logo" />
+        <span>/dev <span style="color:var(--mint)">Chaos Console</span></span>
+      </div>
+      <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+        <span id="adminBadge" class="badge hidden"></span>
+        <a href="/" class="btn btn-sm">/</a>
+        <a href="/home" class="btn btn-sm">/home</a>
+        <button id="refreshBtn" class="btn btn-sm hidden" type="button">Refresh</button>
+        <button id="logoutBtn" class="btn btn-sm hidden" type="button">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Loading / Config Missing -->
+    <div id="bootMsg" class="login-wrap">
+      <h1>Connecting…</h1>
+      <p>Loading Supabase configuration from <code>/api/config</code>.</p>
+    </div>
+
+    <!-- Login View -->
+    <div id="loginView" class="login-wrap hidden">
+      <div class="badge amber" style="margin-bottom:0.8rem;">Admin Only · Supabase Auth</div>
+      <h1>Sign in to /dev</h1>
+      <p>Only user IDs listed in <code>public.portfolio_admins</code> can view UUID visitors or push Chaos Alerts.</p>
+      <form id="loginForm">
+        <div class="field">
+          <label for="emailInput">Email</label>
+          <input id="emailInput" type="email" required autocomplete="email" placeholder="you@example.com" />
+        </div>
+        <div class="field">
+          <label for="passInput">Password</label>
+          <input id="passInput" type="password" required autocomplete="current-password" placeholder="••••••••" />
+        </div>
+        <button id="loginBtn" class="btn btn-primary" type="submit" style="width:100%;">Sign In</button>
+        <div id="loginStatus" class="status"></div>
+      </form>
+    </div>
+
+    <!-- Dashboard View -->
+    <div id="dashView" class="hidden">
+      <div class="stats">
+        <div class="stat"><div class="num" id="stTotal">0</div><div class="lbl">UUID Visitors</div></div>
+        <div class="stat"><div class="num" id="stReturn">0</div><div class="lbl">Returning</div></div>
+        <div class="stat"><div class="num" id="stVip" style="color:var(--amber);">0</div><div class="lbl">VIP Cat Hits</div></div>
+        <div class="stat"><div class="num" id="stPush" style="color:var(--mint);">0</div><div class="lbl">Chaos Subs</div></div>
+      </div>
+
+      <div class="layout">
+        <!-- Push Composer -->
+        <section class="panel">
+          <h2>Send Chaos Alert</h2>
+          <p class="sub">Sent only to visitors who explicitly opted in. Keep it goofy, never scary/fake system alerts.</p>
+          <form id="pushForm">
+            <div class="field">
+              <label for="targetSelect">Target</label>
+              <select id="targetSelect">
+                <option value="">All active Chaos Subscribers</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pushTitle">Title</label>
+              <input id="pushTitle" type="text" maxlength="80" required placeholder="yo from saksham's site" />
+            </div>
+            <div class="field">
+              <label for="pushBody">Message</label>
+              <textarea id="pushBody" maxlength="240" required placeholder="drink water and check out SaveOS v1.6"></textarea>
+            </div>
+            <div class="field">
+              <label for="pushUrl">Click URL</label>
+              <select id="pushUrl">
+                <option value="/">/ (cheenuplay)</option>
+                <option value="/home">/home (bothballs)</option>
+              </select>
+            </div>
+            <button id="sendBtn" class="btn btn-primary" type="submit" style="width:100%;">Send Push Notification</button>
+            <div id="sendStatus" class="status"></div>
+          </form>
+        </section>
+
+        <div>
+          <!-- Visitors Table -->
+          <section class="panel">
+            <h2>Visitor Spawn Log <span class="badge blue">UUID Only · No IPs</span></h2>
+            <p class="sub">Latest 200 visitors tracked by random browser UUID.</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Route</th>
+                    <th>Visits</th>
+                    <th>Chaos</th>
+                    <th>Last Seen</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="visitorsBody"></tbody>
+              </table>
+            </div>
+            <div id="visitorsEmpty" class="empty hidden">No visitors recorded yet.</div>
+          </section>
+
+          <!-- Push Logs -->
+          <section class="panel">
+            <h2>Recent Push Log</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Sent / Failed</th>
+                    <th>When</th>
+                  </tr>
+                </thead>
+                <tbody id="logsBody"></tbody>
+              </table>
+            </div>
+            <div id="logsEmpty" class="empty hidden">No pushes sent yet.</div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const bootMsg = document.getElementById("bootMsg");
+    const loginView = document.getElementById("loginView");
+    const dashView = document.getElementById("dashView");
+    const adminBadge = document.getElementById("adminBadge");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const loginStatus = document.getElementById("loginStatus");
+    const sendStatus = document.getElementById("sendStatus");
+    const targetSelect = document.getElementById("targetSelect");
+
+    let supabase = null;
+    let currentToken = null;
+
+    function fmtTime(iso) {
+      if (!iso) return "—";
+      try {
+        return new Date(iso).toLocaleString(undefined, {
+          month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+      } catch {
+        return iso;
+      }
+    }
+
+    function el(tag, text, cls) {
+      const node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    async function init() {
+      let cfg;
+      try {
+        const res = await fetch("/api/config");
+        cfg = await res.json();
+      } catch {
+        bootMsg.innerHTML = '<h1>API unavailable</h1><p>Deploy to Vercel with environment variables configured to use <code>/dev</code>.</p>';
+        return;
+      }
+
+      if (!cfg.configured) {
+        bootMsg.innerHTML = '<h1>Setup Needed</h1><p>Add <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>, <code>VAPID_PUBLIC_KEY</code>, and <code>VAPID_PRIVATE_KEY</code> in Vercel Environment Variables and redeploy.</p>';
+        return;
+      }
+
+      supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+      const { data } = await supabase.auth.getSession();
+      bootMsg.classList.add("hidden");
+
+      if (data?.session?.access_token) {
+        currentToken = data.session.access_token;
+        await loadOverview();
+      } else {
+        loginView.classList.remove("hidden");
+      }
+
+      supabase.auth.onAuthStateChange(async (_evt, session) => {
+        if (session?.access_token) {
+          currentToken = session.access_token;
+        } else {
+          currentToken = null;
+        }
+      });
+    }
+
+    async function loadOverview() {
+      loginStatus.textContent = "";
+      const res = await fetch("/api/dev/overview", {
+        headers: { Authorization: `Bearer ${currentToken}` },
+      });
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        dashView.classList.add("hidden");
+        loginView.classList.remove("hidden");
+        adminBadge.classList.add("hidden");
+        refreshBtn.classList.add("hidden");
+        logoutBtn.classList.add("hidden");
+        loginStatus.className = "status err";
+        loginStatus.textContent = json.error || "Unauthorized";
+        return;
+      }
+
+      loginView.classList.add("hidden");
+      dashView.classList.remove("hidden");
+      adminBadge.textContent = json.adminEmail || "Admin";
+      adminBadge.classList.remove("hidden");
+      refreshBtn.classList.remove("hidden");
+      logoutBtn.classList.remove("hidden");
+
+      document.getElementById("stTotal").textContent = json.stats.totalVisitors;
+      document.getElementById("stReturn").textContent = json.stats.returningVisitors;
+      document.getElementById("stVip").textContent = json.stats.vipVisitors;
+      document.getElementById("stPush").textContent = json.stats.activeSubscribers;
+
+      // Visitors table & target dropdown
+      const vBody = document.getElementById("visitorsBody");
+      const vEmpty = document.getElementById("visitorsEmpty");
+      vBody.textContent = "";
+      targetSelect.textContent = "";
+      const allOpt = el("option", "All active Chaos Subscribers");
+      allOpt.value = "";
+      targetSelect.appendChild(allOpt);
+
+      if (!json.visitors.length) {
+        vEmpty.classList.remove("hidden");
+      } else {
+        vEmpty.classList.add("hidden");
+        for (const v of json.visitors) {
+          const tr = document.createElement("tr");
+          const tdName = document.createElement("td");
+          tdName.appendChild(el("strong", v.display_name));
+          if (v.is_vip) {
+            tdName.appendChild(document.createTextNode(" "));
+            tdName.appendChild(el("span", "VIP CAT", "badge amber"));
+          }
+          const tdRoute = el("td");
+          tdRoute.appendChild(el("span", v.route, "badge blue"));
+          const tdVisits = el("td", String(v.visit_count || 1), "mono");
+          const tdPush = el("td");
+          tdPush.appendChild(el("span", v.has_push ? "ON" : "OFF", v.has_push ? "badge mint" : "badge"));
+          const tdSeen = el("td", fmtTime(v.last_seen_at), "mono");
+          const tdAct = el("td");
+          if (v.has_push) {
+            const btn = el("button", "Target", "btn btn-sm");
+            btn.type = "button";
+            btn.addEventListener("click", () => {
+              targetSelect.value = v.id;
+              document.getElementById("pushTitle").focus();
+            });
+            tdAct.appendChild(btn);
+
+            const opt = el("option", `${v.display_name} (${v.route})`);
+            opt.value = v.id;
+            targetSelect.appendChild(opt);
+          }
+          tr.append(tdName, tdRoute, tdVisits, tdPush, tdSeen, tdAct);
+          vBody.appendChild(tr);
+        }
+      }
+
+      // Logs table
+      const lBody = document.getElementById("logsBody");
+      const lEmpty = document.getElementById("logsEmpty");
+      lBody.textContent = "";
+      if (!json.logs.length) {
+        lEmpty.classList.remove("hidden");
+      } else {
+        lEmpty.classList.add("hidden");
+        for (const l of json.logs) {
+          const tr = document.createElement("tr");
+          const tdT = document.createElement("td");
+          tdT.appendChild(el("strong", l.title));
+          tdT.appendChild(el("div", l.body, "mono"));
+          const tdC = el("td", `${l.sent_count} / ${l.failed_count}`, "mono");
+          const tdW = el("td", fmtTime(l.created_at), "mono");
+          tr.append(tdT, tdC, tdW);
+          lBody.appendChild(tr);
+        }
+      }
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginStatus.className = "status";
+      loginStatus.textContent = "Signing in…";
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passInput").value;
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error || !data?.session?.access_token) {
+        loginStatus.className = "status err";
+        loginStatus.textContent = error?.message || "Sign-in failed";
+        return;
+      }
+      currentToken = data.session.access_token;
+      await loadOverview();
+    });
+
+    document.getElementById("pushForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const sendBtn = document.getElementById("sendBtn");
+      sendBtn.disabled = true;
+      sendStatus.className = "status";
+      sendStatus.textContent = "Sending…";
+      try {
+        const res = await fetch("/api/dev/send", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${currentToken}`,
+          },
+          body: JSON.stringify({
+            targetVisitorId: targetSelect.value || "",
+            title: document.getElementById("pushTitle").value.trim(),
+            body: document.getElementById("pushBody").value.trim(),
+            url: document.getElementById("pushUrl").value,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          sendStatus.className = "status err";
+          sendStatus.textContent = json.error || "Failed to send";
+        } else {
+          sendStatus.className = "status ok";
+          sendStatus.textContent = `Sent ${json.sentCount} notification(s)` + (json.failedCount ? `, ${json.failedCount} failed` : "");
+          await loadOverview();
+        }
+      } catch {
+        sendStatus.className = "status err";
+        sendStatus.textContent = "Network error";
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    refreshBtn.addEventListener("click", loadOverview);
+    logoutBtn.addEventListener("click", async () => {
+      await supabase.auth.signOut();
+      currentToken = null;
+      dashView.classList.add("hidden");
+      adminBadge.classList.add("hidden");
+      refreshBtn.classList.add("hidden");
+      logoutBtn.classList.add("hidden");
+      loginView.classList.remove("hidden");
+    });
+
+    init();
+  </script>
+</body>
+</html>

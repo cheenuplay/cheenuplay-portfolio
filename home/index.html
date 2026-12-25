@@ -866,6 +866,41 @@
       padding: 0;
     }
     .reset-name-btn:hover { color: var(--mint); }
+    .chaos-btn {
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.34);
+      color: var(--amber);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 0.28rem 0.65rem;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chaos-btn:hover { border-color: var(--amber); }
+    .chaos-btn.on {
+      background: rgba(16, 245, 160, 0.12);
+      border-color: var(--mint);
+      color: var(--mint);
+    }
+    .vip-cat-wrap {
+      display: none;
+      margin: 0 auto 0.9rem;
+      text-align: center;
+    }
+    .vip-cat-wrap.show { display: block; animation: mcPop 0.55s cubic-bezier(0.2, 1.45, 0.35, 1) both; }
+    .vip-cat-wrap img { width: 72px; height: 72px; image-rendering: pixelated; }
+    .vip-speech {
+      display: inline-block;
+      margin-top: 0.55rem;
+      padding: 0.45rem 0.85rem;
+      background: #060b16;
+      border: 2px solid var(--amber);
+      color: var(--amber);
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.58rem;
+      line-height: 1.55;
+      max-width: 92%;
+    }
 
     /* Hidden real-name Easter egg (intentionally looks like normal text — no hint/cursor) */
     .name-egg { cursor: inherit; }
@@ -1269,6 +1304,7 @@
         <a href="https://www.youtube.com/@WikiIn.mp4" target="_blank" rel="noopener noreferrer">WikiIn.mp4 YT</a>
         <a href="https://www.instagram.com/bothballs/" target="_blank" rel="noopener noreferrer">@bothballs</a>
         <a href="../first_code_backup.html">First_Code (v0)</a>
+        <button id="chaosBtn" class="chaos-btn" type="button" title="Optional goofy notifications from Saksham — turn off anytime">⚡ Chaos Alerts: Off</button>
         <button id="changeNameBtn" class="reset-name-btn" type="button">Change Name</button>
       </div>
     </footer>
@@ -1309,7 +1345,11 @@
       <button id="welcomeSkip" class="mc-skip" type="button">Skip for now</button>
     </div>
     <div class="mc-box" id="welcomeGreetBox" style="display:none; cursor:pointer;" title="Click to enter">
-      <div class="mc-tag">★ Achievement Unlocked</div>
+      <div id="vipCatWrap" class="vip-cat-wrap">
+        <img src="../favicon.svg" alt="VIP Cat" />
+        <div><span id="vipSpeech" class="vip-speech"></span></div>
+      </div>
+      <div id="welcomeGreetTag" class="mc-tag">★ Achievement Unlocked</div>
       <div class="mc-font mc-title" style="font-size:clamp(0.95rem, 3vw, 1.35rem); color:var(--amber);">
         WELCOME
         <span id="welcomeGreetName" class="mc-greet-name"></span>
@@ -2234,29 +2274,77 @@
       }, 560);
     }
 
+    function getVisitorUuid() {
+      const k = "portfolio_visitor_uuid";
+      try {
+        let id = localStorage.getItem(k);
+        if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
+          id = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+          localStorage.setItem(k, id);
+        }
+        return id;
+      } catch {
+        return "";
+      }
+    }
+
+    function reportVisit(name, isReturning) {
+      if (location.protocol === "file:") return;
+      const id = getVisitorUuid();
+      if (!id || !name) return;
+      fetch("/api/visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, displayName: name, route: "/home", isReturning: Boolean(isReturning) }),
+      }).catch(() => {});
+    }
+
+    function getVipCatMessage(name) {
+      const n = String(name || "").toLowerCase();
+      if (n.includes("carter")) return "MEOW! CARTER SPAWNED! Hope u enjoy roasting the 8gb laptop.";
+      if (n.includes("bothballs")) return "MEOW! alternate universe me spotted.";
+      return "";
+    }
+
     function showGreeting(name) {
       welcomeAskBox.style.display = "none";
       welcomeGreetName.textContent = `${name}!`;
+      const vipMsg = getVipCatMessage(name);
+      const vipWrap = document.getElementById("vipCatWrap");
+      const vipSpeech = document.getElementById("vipSpeech");
+      const greetTag = document.getElementById("welcomeGreetTag");
+      if (vipMsg) {
+        vipSpeech.textContent = vipMsg;
+        vipWrap.classList.add("show");
+        greetTag.textContent = "★ VIP Cat Spawn";
+        fireConfetti(100);
+      } else {
+        vipWrap.classList.remove("show");
+        greetTag.textContent = "★ Achievement Unlocked";
+        fireConfetti(70);
+      }
       welcomeGreetBox.style.display = "block";
       welcomeOverlay.classList.add("open");
-      fireConfetti(70);
       playLevelUpChime();
+      reportVisit(name, false);
       // Start song right away on the user's click gesture (plays immediately even if welcome/confetti is still running!)
       startMusicDisc();
       if (dismissTimer) clearTimeout(dismissTimer);
-      dismissTimer = setTimeout(closeWelcomeOverlay, 2200);
+      dismissTimer = setTimeout(closeWelcomeOverlay, vipMsg ? 3200 : 2200);
     }
 
     function showReturningToast(name) {
       welcomeToast.textContent = "";
-      const lead = document.createTextNode("WELCOME BACK, ");
+      const vip = !!getVipCatMessage(name);
+      const lead = document.createTextNode(vip ? "VIP CAT: WELCOME BACK, " : "WELCOME BACK, ");
       const span = document.createElement("span");
-      span.style.color = "#10f5a0";
+      span.style.color = vip ? "#fbbf24" : "#10f5a0";
       span.textContent = `${name}!`;
       welcomeToast.appendChild(lead);
       welcomeToast.appendChild(span);
       welcomeToast.classList.add("show");
       fireConfetti(40);
+      reportVisit(name, true);
       startMusicDisc();
       setTimeout(() => welcomeToast.classList.remove("show"), 3200);
     }
@@ -2292,6 +2380,83 @@
     } else {
       openNamePrompt();
     }
+
+    // --- Optional "Chaos Alerts" Web Push (strictly opt-in, easy unsubscribe) ---
+    const chaosBtn = document.getElementById("chaosBtn");
+    function b64ToUint8(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const raw = atob(base64);
+      const out = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; ++i) out[i] = raw.charCodeAt(i);
+      return out;
+    }
+    function setChaosUI(on, label) {
+      chaosBtn.classList.toggle("on", !!on);
+      chaosBtn.textContent = label || (on ? "⚡ Chaos Alerts: On" : "⚡ Chaos Alerts: Off");
+    }
+    async function syncChaosState() {
+      if (location.protocol === "file:" || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        setChaosUI(!!sub);
+      } catch {}
+    }
+    chaosBtn.addEventListener("click", async () => {
+      if (location.protocol === "file:" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+        setChaosUI(false, "⚡ Chaos: Web Only");
+        return;
+      }
+      chaosBtn.disabled = true;
+      try {
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        await navigator.serviceWorker.ready;
+        const existing = await reg.pushManager.getSubscription();
+        if (existing) {
+          await fetch("/api/push/unsubscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: existing.endpoint, visitorId: getVisitorUuid() }),
+          }).catch(() => {});
+          await existing.unsubscribe();
+          setChaosUI(false);
+          return;
+        }
+        const cfg = await (await fetch("/api/config")).json();
+        if (!cfg.pushConfigured || !cfg.vapidPublicKey) {
+          setChaosUI(false, "⚡ Chaos: Not Ready");
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          setChaosUI(false, "⚡ Chaos: Blocked");
+          return;
+        }
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: b64ToUint8(cfg.vapidPublicKey),
+        });
+        let savedName = "Guest";
+        try { savedName = localStorage.getItem(VISITOR_KEY) || "Guest"; } catch {}
+        await fetch("/api/push/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            visitorId: getVisitorUuid(),
+            displayName: savedName,
+            route: "/home",
+            subscription: sub.toJSON(),
+          }),
+        });
+        setChaosUI(true);
+      } catch {
+        setChaosUI(false, "⚡ Chaos: Retry");
+      } finally {
+        chaosBtn.disabled = false;
+      }
+    });
+    syncChaosState();
 
     // Hidden Easter egg: clicking "Saksham" silently reveals "Mishra" across the page
     document.querySelectorAll(".name-egg").forEach(el => {

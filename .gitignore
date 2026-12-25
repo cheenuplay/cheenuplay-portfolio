@@ -1,6 +1,16 @@
-# Local copyrighted audio track — kept out of public git history
+# Local copyrighted audio & video
 Song.mp3
 Minecraft.mp4
+
+# Local private QR cards for /home
+bothballs-qr.png
+bothballs-qr.svg
+
+# Dependencies & secrets (NEVER commit env files!)
+node_modules/
+.env
+.env.local
+.env.*
 
 # OS / editor clutter
 .DS_Store
