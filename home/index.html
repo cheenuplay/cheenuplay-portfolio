@@ -904,18 +904,51 @@
       text-align: center;
     }
     .vip-cat-wrap.show { display: block; animation: mcPop 0.55s cubic-bezier(0.2, 1.45, 0.35, 1) both; }
-    .vip-cat-wrap img { width: 72px; height: 72px; image-rendering: pixelated; }
+    .vip-cat-emoji {
+      display: inline-block;
+      font-size: 4.1rem;
+      line-height: 1;
+      animation: catBounce 0.9s ease-in-out infinite;
+    }
+    @keyframes catBounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-9px) scale(1.06); }
+    }
     .vip-speech {
       display: inline-block;
-      margin-top: 0.55rem;
-      padding: 0.45rem 0.85rem;
+      margin-top: 0.65rem;
+      padding: 0.55rem 0.95rem;
       background: #060b16;
       border: 2px solid var(--amber);
       color: var(--amber);
       font-family: "Press Start 2P", var(--mono);
-      font-size: 0.58rem;
+      font-size: 0.62rem;
       line-height: 1.55;
       max-width: 92%;
+    }
+    .carter-flash {
+      position: fixed;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.8);
+      z-index: 130;
+      font-family: "Press Start 2P", var(--mono);
+      font-size: clamp(0.85rem, 3vw, 1.18rem);
+      color: var(--amber);
+      text-shadow: 2px 2px 0 #020617;
+      background: rgba(8, 12, 22, 0.95);
+      border: 2px solid var(--amber);
+      padding: 0.65rem 1.2rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.2, 1.45, 0.35, 1);
+      white-space: nowrap;
+    }
+    .carter-flash.show { opacity: 1; transform: translateX(-50%) scale(1); }
+    .carter-flash.hide-to-nav {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-48px) scale(0.45);
+      transition: opacity 0.45s ease, transform 0.48s ease-in;
     }
 
     /* Hidden real-name Easter egg (intentionally looks like normal text — no hint/cursor) */
@@ -1362,7 +1395,7 @@
     </div>
     <div class="mc-box" id="welcomeGreetBox" style="display:none; cursor:pointer;" title="Click to enter">
       <div id="vipCatWrap" class="vip-cat-wrap">
-        <img src="../favicon.svg" alt="VIP Cat" />
+        <div class="vip-cat-emoji" aria-hidden="true">😺</div>
         <div><span id="vipSpeech" class="vip-speech"></span></div>
       </div>
       <div id="welcomeGreetTag" class="mc-tag">★ Achievement Unlocked</div>
@@ -1381,6 +1414,7 @@
     <span id="mcNowPlaying" class="mc-now-playing">Now Playing: no title at all - bothballs</span>
     <button id="mcDiscToggle" class="mc-disc-btn" type="button" aria-label="Play or pause music disc">Pause</button>
   </div>
+  <div id="carterFlash" class="carter-flash" aria-live="polite">Carter Here</div>
   <div id="ytMusicWrap" aria-hidden="true"><div id="ytMusicPlayer"></div></div>
 
   <script>
@@ -1639,7 +1673,9 @@
     let ytPreloaded = false;
     let wantAutoPlay = false;
     let discHideTimer = null;
-    let discOverrideLabel = ""; // Temporary label (e.g. "Carter here") on first play
+    let ytLoading = false;
+    let pendingCarterHere = false;
+    const carterFlash = document.getElementById("carterFlash");
     let hasShownDiscOnce = false; // First play uses 5-9s RNG; replays after pause use exact 7s
     let discWasPaused = false;
     let discAnimToken = 0;
@@ -1853,6 +1889,23 @@
     function dissolveDiscToNav() {
       clearDiscTimer();
       if (!mcDiscBar.classList.contains("show")) return;
+      if (pendingCarterHere) {
+        pendingCarterHere = false;
+        spawnDiscDust("toNav", () => {
+          mcDiscBar.classList.remove("show", "disintegrated", "assembling");
+          carterFlash.classList.remove("hide-to-nav");
+          carterFlash.classList.add("show");
+          setTimeout(() => {
+            carterFlash.classList.add("hide-to-nav");
+            carterFlash.classList.remove("show");
+            audioBtn.classList.remove("absorb-pulse");
+            void audioBtn.offsetWidth;
+            audioBtn.classList.add("absorb-pulse");
+            setTimeout(() => carterFlash.classList.remove("hide-to-nav"), 520);
+          }, 2100);
+        });
+        return;
+      }
       spawnDiscDust("toNav", () => {
         mcDiscBar.classList.remove("show", "disintegrated", "assembling");
       });
@@ -1871,12 +1924,7 @@
       clearDiscTimer();
       const wasHidden = !mcDiscBar.classList.contains("show") || mcDiscBar.classList.contains("disintegrated");
       mcDiscBar.classList.remove("disintegrated");
-      const hasCarterLabel = !!discOverrideLabel;
-      if (hasCarterLabel) {
-        mcNowPlaying.textContent = discOverrideLabel;
-        discOverrideLabel = "";
-      }
-      const delayMs = hasCarterLabel ? 4500 : (useFixed7s ? 7000 : (5000 + Math.random() * 4000));
+      const delayMs = pendingCarterHere ? 3200 : (useFixed7s ? 7000 : (5000 + Math.random() * 4000));
       if (wasHidden && useFixed7s) {
         mcDiscBar.classList.add("show", "assembling");
         spawnDiscDust("fromNav", () => {
@@ -1922,10 +1970,11 @@
       const prevPlaying = soundOn;
       soundOn = playing;
       if (playing) {
+        ytLoading = false;
         audioBtn.classList.add("playing");
         audioBtn.textContent = "♪ Playing";
         mcDiscBar.classList.add("playing");
-        mcNowPlaying.textContent = discOverrideLabel || "Now Playing: no title at all - bothballs";
+        mcNowPlaying.textContent = "Now Playing: no title at all - bothballs";
         mcDiscToggle.textContent = "Pause";
         if (!prevPlaying) {
           const isReplayAfterPause = hasShownDiscOnce && discWasPaused;
@@ -1935,50 +1984,43 @@
         }
       } else {
         audioBtn.classList.remove("playing");
-        audioBtn.textContent = blocked ? "♪ Play Disc" : "♪ Paused";
+        audioBtn.textContent = blocked ? "♪ Play Disc" : (ytLoading ? "♪ Loading..." : "♪ Paused");
         mcDiscBar.classList.remove("playing");
         if (blocked) {
+          ytLoading = false;
           mcDiscBar.classList.remove("disintegrated", "assembling");
           mcDiscBar.classList.add("show");
           mcNowPlaying.textContent = "Click Play: no title at all - bothballs";
+          mcDiscToggle.textContent = "Play";
           clearDiscTimer();
-        } else {
+        } else if (!ytLoading) {
           mcNowPlaying.textContent = "Paused: no title at all - bothballs";
+          mcDiscToggle.textContent = "Play";
           discWasPaused = true;
           schedulePauseDissolve();
         }
-        mcDiscToggle.textContent = "Play";
       }
     }
 
     function startMusicDisc() {
       wantAutoPlay = true;
       ytPreloading = false;
-      loadYTApi();
-      const isReplay = hasShownDiscOnce && discWasPaused;
-      if (!ytReady || !ytPlayer) {
+      if (!soundOn) {
+        ytLoading = true;
+        audioBtn.textContent = "♪ Loading...";
         mcNowPlaying.textContent = "Now Playing: no title at all - bothballs";
         mcDiscToggle.textContent = "Loading...";
         mcDiscBar.classList.remove("disintegrated", "assembling");
         mcDiscBar.classList.add("show");
-        return;
       }
+      loadYTApi();
+      if (!ytReady || !ytPlayer) return;
       try {
         ytPlayer.unMute();
         ytPlayer.setVolume(DISC_VOLUME);
         ytPlayer.playVideo();
-        if (!soundOn) {
-          hasShownDiscOnce = true;
-          discWasPaused = false;
-          soundOn = true;
-          audioBtn.classList.add("playing");
-          audioBtn.textContent = "♪ Playing";
-          mcDiscBar.classList.add("playing");
-          mcNowPlaying.textContent = "Now Playing: no title at all - bothballs";
-          mcDiscToggle.textContent = "Pause";
-          revealDiscBar(isReplay);
-        }
       } catch {
+        ytLoading = false;
         updateDiscUI(false, true);
       }
     }
@@ -1986,6 +2028,7 @@
     function pauseMusicDisc() {
       wantAutoPlay = false;
       ytPreloading = false;
+      ytLoading = false;
       discWasPaused = true;
       clearDiscTimer();
       if (ytReady && ytPlayer) {
@@ -1995,6 +2038,7 @@
     }
 
     function toggleMusicDisc() {
+      // Only pause if ACTUALLY playing — never cancel while still loading!
       if (soundOn) pauseMusicDisc();
       else startMusicDisc();
     }
@@ -2046,17 +2090,22 @@
               } catch {}
               return;
             }
-            if (e.data === YT.PlayerState.PLAYING) {
+            if (e.data === YT.PlayerState.BUFFERING && wantAutoPlay) {
+              ytLoading = true;
+              audioBtn.textContent = "♪ Loading...";
+            } else if (e.data === YT.PlayerState.PLAYING) {
               ytPlayer.setVolume(DISC_VOLUME);
               updateDiscUI(true);
             } else if (e.data === YT.PlayerState.ENDED) {
               ytPlayer.seekTo(0);
               ytPlayer.playVideo();
             } else if (e.data === YT.PlayerState.PAUSED && wantAutoPlay) {
+              ytLoading = false;
               updateDiscUI(false, true);
             } else if (e.data === YT.PlayerState.PAUSED && ytPreloaded && !wantAutoPlay) {
               // Stay quiet on initial ready state
             } else if (e.data === YT.PlayerState.PAUSED) {
+              ytLoading = false;
               updateDiscUI(false);
             }
           },
@@ -2328,8 +2377,8 @@
 
     function getVipCatMessage(name) {
       const n = String(name || "").toLowerCase();
-      if (isCarterVariant(n)) return "MEOW! CARTER SPAWNED! Hope u enjoy roasting the 8gb laptop.";
-      if (n.includes("bothballs")) return "MEOW! alternate universe me spotted.";
+      if (isCarterVariant(n)) return "Welcome, Carter! Hope u enjoy roasting the 8gb laptop.";
+      if (n.includes("bothballs")) return "Welcome, alternate universe me!";
       return "";
     }
 
@@ -2337,7 +2386,7 @@
       welcomeAskBox.style.display = "none";
       welcomeGreetName.textContent = `${name}!`;
       if (isCarterVariant(name)) {
-        discOverrideLabel = "Carter here";
+        pendingCarterHere = true;
       }
       const vipMsg = getVipCatMessage(name);
       const vipWrap = document.getElementById("vipCatWrap");
@@ -2366,10 +2415,10 @@
     function showReturningToast(name) {
       welcomeToast.textContent = "";
       if (isCarterVariant(name)) {
-        discOverrideLabel = "Carter here";
+        pendingCarterHere = true;
       }
       const vip = !!getVipCatMessage(name);
-      const lead = document.createTextNode(vip ? "VIP CAT: WELCOME BACK, " : "WELCOME BACK, ");
+      const lead = document.createTextNode(vip ? "😺 WELCOME BACK, " : "WELCOME BACK, ");
       const span = document.createElement("span");
       span.style.color = vip ? "#fbbf24" : "#10f5a0";
       span.textContent = `${name}!`;
