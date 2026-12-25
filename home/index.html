@@ -1674,6 +1674,8 @@
     let wantAutoPlay = false;
     let discHideTimer = null;
     let ytLoading = false;
+    let ytMutedStart = false;
+    let ytWatchdog = null;
     let pendingCarterHere = false;
     const carterFlash = document.getElementById("carterFlash");
     let hasShownDiscOnce = false; // First play uses 5-9s RNG; replays after pause use exact 7s
@@ -2015,10 +2017,12 @@
       }
       loadYTApi();
       if (!ytReady || !ytPlayer) return;
+      ytMutedStart = false;
       try {
         ytPlayer.unMute();
         ytPlayer.setVolume(DISC_VOLUME);
         ytPlayer.playVideo();
+        armAutoplayWatchdog();
       } catch {
         ytLoading = false;
         updateDiscUI(false, true);
@@ -2046,6 +2050,50 @@
     audioBtn.addEventListener("click", toggleMusicDisc);
     mcDiscToggle.addEventListener("click", toggleMusicDisc);
 
+    function clearYTWatchdog() {
+      if (ytWatchdog) { clearTimeout(ytWatchdog); ytWatchdog = null; }
+    }
+
+    function tryUnmuteNow() {
+      if (!ytReady || !ytPlayer) return false;
+      try {
+        ytPlayer.unMute();
+        ytPlayer.setVolume(DISC_VOLUME);
+        ytPlayer.playVideo();
+        ytMutedStart = false;
+        audioBtn.classList.add("playing");
+        audioBtn.textContent = "♪ Playing";
+        mcDiscToggle.textContent = "Pause";
+        mcNowPlaying.textContent = "Now Playing: no title at all - bothballs";
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function armAutoplayWatchdog() {
+      clearYTWatchdog();
+      ytWatchdog = setTimeout(() => {
+        if (!wantAutoPlay || !ytReady || !ytPlayer) return;
+        const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+        // If browser blocked unmuted autoplay, spin up muted & unmute on first click/key!
+        if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+          try {
+            ytMutedStart = true;
+            ytPlayer.mute();
+            ytPlayer.playVideo();
+            audioBtn.textContent = "♪ Tap Sound";
+            mcDiscBar.classList.remove("disintegrated", "assembling");
+            mcDiscBar.classList.add("show");
+            mcNowPlaying.textContent = "Tap anywhere for sound: no title at all";
+            mcDiscToggle.textContent = "Unmute";
+          } catch {
+            updateDiscUI(false, true);
+          }
+        }
+      }, 900);
+    }
+
     function initYTPlayer() {
       if (ytPlayer || !window.YT || !window.YT.Player) return;
       ytPlayer = new YT.Player("ytMusicPlayer", {
@@ -2053,7 +2101,8 @@
         width: "1",
         videoId: YT_VIDEO_ID,
         playerVars: {
-          autoplay: 0,
+          autoplay: 1,
+          mute: 1,
           controls: 0,
           loop: 1,
           playlist: YT_VIDEO_ID,
@@ -2070,54 +2119,67 @@
                 ytPlayer.unMute();
                 ytPlayer.setVolume(DISC_VOLUME);
                 ytPlayer.playVideo();
+                armAutoplayWatchdog();
               } catch {
-                updateDiscUI(false, true);
+                armAutoplayWatchdog();
               }
             } else {
+              // Stay muted-primed so it starts INSTANTLY the second user spawns/clicks!
               ytPreloaded = true;
+              try {
+                ytPlayer.mute();
+                ytPlayer.playVideo();
+                ytMutedStart = true;
+              } catch {}
             }
           },
           onStateChange: (e) => {
-            // Once muted preload starts buffering/playing, pause back at 0:00 ready for instant start!
-            if (ytPreloading && e.data === YT.PlayerState.PLAYING) {
-              ytPreloading = false;
-              ytPreloaded = true;
-              try {
-                ytPlayer.pauseVideo();
-                ytPlayer.seekTo(0, true);
-                ytPlayer.unMute();
-                ytPlayer.setVolume(DISC_VOLUME);
-              } catch {}
-              return;
-            }
             if (e.data === YT.PlayerState.BUFFERING && wantAutoPlay) {
               ytLoading = true;
-              audioBtn.textContent = "♪ Loading...";
+              if (!ytMutedStart) audioBtn.textContent = "♪ Loading...";
             } else if (e.data === YT.PlayerState.PLAYING) {
+              clearYTWatchdog();
+              if (ytMutedStart && !wantAutoPlay) {
+                // Keep silently spinning at 0:00 ready? Pause back cleanly until SPAWN!
+                try { ytPlayer.pauseVideo(); ytPlayer.seekTo(0, true); } catch {}
+                return;
+              }
+              if (ytMutedStart && wantAutoPlay) {
+                ytLoading = false;
+                soundOn = false;
+                audioBtn.classList.add("playing");
+                audioBtn.textContent = "♪ Unmute";
+                mcDiscBar.classList.remove("disintegrated", "assembling");
+                mcDiscBar.classList.add("show", "playing");
+                mcNowPlaying.textContent = "Tap anywhere for sound: no title at all";
+                mcDiscToggle.textContent = "Unmute";
+                return;
+              }
               ytPlayer.setVolume(DISC_VOLUME);
               updateDiscUI(true);
             } else if (e.data === YT.PlayerState.ENDED) {
               ytPlayer.seekTo(0);
               ytPlayer.playVideo();
-            } else if (e.data === YT.PlayerState.PAUSED && wantAutoPlay) {
-              ytLoading = false;
-              updateDiscUI(false, true);
+            } else if (e.data === YT.PlayerState.PAUSED && wantAutoPlay && !ytMutedStart) {
+              armAutoplayWatchdog();
             } else if (e.data === YT.PlayerState.PAUSED && ytPreloaded && !wantAutoPlay) {
-              // Stay quiet on initial ready state
+              // Stay quiet while waiting for SPAWN
             } else if (e.data === YT.PlayerState.PAUSED) {
               ytLoading = false;
               updateDiscUI(false);
             }
           },
           onError: () => {
+            clearYTWatchdog();
             ytPreloading = false;
+            ytLoading = false;
             updateDiscUI(false, true);
           }
         }
       });
     }
 
-    // Load YouTube IFrame API lazily during browser idle time so initial page load & welcome screen stay instant!
+    // Load YouTube IFrame API immediately so it's warm by the time user spawns in
     let ytScriptRequested = false;
     function loadYTApi() {
       if (ytScriptRequested) return;
@@ -2131,122 +2193,34 @@
     }
 
     function scheduleYTLoad() {
-      // Start loading YT API right after first paint so it initializes in parallel with the welcome prompt
-      requestAnimationFrame(() => setTimeout(loadYTApi, 120));
+      loadYTApi();
     }
     scheduleYTLoad();
 
-    // Unlock music on first interaction if browser blocked autoplay on return visit
-    document.addEventListener("pointerdown", function unlockOnce(e) {
-      if (e.target.closest("#audioToggle") || e.target.closest("#mcDiscToggle")) return;
-      if (wantAutoPlay && ytReady && !soundOn) {
+    // Persistent unlock listener — stays alive until unmuted playback ACTUALLY succeeds!
+    function unlockAudioOnGesture(e) {
+      if (e.target && e.target.closest && (e.target.closest("#audioToggle") || e.target.closest("#mcDiscToggle"))) return;
+      if (wantAutoPlay && ytReady && (!soundOn || ytMutedStart)) {
+        tryUnmuteNow();
+      }
+    }
+    document.addEventListener("pointerdown", unlockAudioOnGesture, { passive: true });
+    document.addEventListener("keydown", unlockAudioOnGesture, { passive: true });
+
+    // Ensure toggle button unmutes cleanly if currently in muted autoplay!
+    audioBtn.removeEventListener("click", toggleMusicDisc);
+    mcDiscToggle.removeEventListener("click", toggleMusicDisc);
+    function smartToggleDisc() {
+      if (ytMutedStart && wantAutoPlay) {
+        tryUnmuteNow();
+      } else if (soundOn) {
+        pauseMusicDisc();
+      } else {
         startMusicDisc();
       }
-      document.removeEventListener("pointerdown", unlockOnce);
-    }, { once: true });
-
-    // Vault graceful image fallback
-    const vaultImg = document.getElementById("vaultImg");
-    const imgFallback = document.getElementById("imgFallback");
-    vaultImg.addEventListener("error", () => {
-      vaultImg.style.display = "none";
-      imgFallback.style.display = "block";
-    });
-
-    function render(filter = "all") {
-      const list = filter === "all" ? PROJECTS : PROJECTS.filter(p => p.category === filter);
-      grid.innerHTML = list.map(p => `
-        <article class="card ${p.featured && filter === "all" ? "featured" : ""}" data-id="${p.id}" tabindex="0" role="button" aria-label="Open details for ${p.title}">
-          <div class="card-top">
-            <span class="badge ${p.badgeClass}">${p.badge}</span>
-            <span class="card-icon">${p.icon}</span>
-          </div>
-          <h3>${p.title}</h3>
-          <p>${p.short}</p>
-          ${p.story ? `<div class="story-pill ${p.storyStyle || ""}">${p.story}</div>` : ""}
-          <div class="chips">${p.stack.map(s => `<span class="chip">${s}</span>`).join("")}</div>
-          <div class="card-foot">
-            ${p.link
-              ? `<a class="card-link" href="${p.link}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${p.linkLabel}</a>`
-              : `<span class="more-hint">Local / Desktop build</span>`}
-            <span class="more-hint">Details →</span>
-          </div>
-        </article>
-      `).join("");
-
-      grid.querySelectorAll(".card").forEach(card => {
-        card.addEventListener("click", () => { playClickTick(); openModal(card.dataset.id); });
-        card.addEventListener("keydown", e => {
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playClickTick(); openModal(card.dataset.id); }
-        });
-      });
     }
-
-    function openModal(id) {
-      const p = PROJECTS.find(x => x.id === id);
-      if (!p) return;
-      document.getElementById("modalBadge").className = `badge ${p.badgeClass}`;
-      document.getElementById("modalBadge").textContent = `${p.badge} · ${p.icon}`;
-      document.getElementById("modalTitle").textContent = p.title;
-      document.getElementById("modalDesc").textContent = p.desc;
-      const storyBox = document.getElementById("modalStoryBox");
-      if (p.story) {
-        storyBox.style.display = "block";
-        document.getElementById("modalStoryText").textContent = p.story;
-      } else {
-        storyBox.style.display = "none";
-      }
-      document.getElementById("modalHighlights").innerHTML = p.highlights.map(h => `<li>${h}</li>`).join("");
-      document.getElementById("modalChips").innerHTML = p.stack.map(s => `<span class="chip">${s}</span>`).join("");
-      document.getElementById("modalActions").innerHTML = p.link
-        ? `<a class="btn btn-primary" href="${p.link}" target="_blank" rel="noopener noreferrer">${p.linkLabel}</a><button class="btn btn-ghost" type="button" onclick="closeModal()">Close</button>`
-        : `<button class="btn btn-primary" type="button" onclick="closeModal()">Done</button>`;
-      modalBackdrop.classList.add("open");
-    }
-
-    function closeModal() {
-      playClickTick();
-      modalBackdrop.classList.remove("open");
-    }
-
-    modalClose.addEventListener("click", closeModal);
-    modalBackdrop.addEventListener("click", e => { if (e.target === modalBackdrop) closeModal(); });
-    window.addEventListener("keydown", e => { if (e.key === "Escape" && modalBackdrop.classList.contains("open")) closeModal(); });
-
-    filterBtns.forEach(btn => {
-      btn.addEventListener("click", () => {
-        playClickTick();
-        filterBtns.forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        render(btn.dataset.filter);
-      });
-    });
-
-    // Copy buttons for emails
-    document.querySelectorAll(".copy-btn").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        playClickTick();
-        const text = btn.dataset.copy;
-        const orig = btn.textContent;
-        try {
-          await navigator.clipboard.writeText(text);
-          btn.textContent = "Copied ✓";
-        } catch {
-          btn.textContent = text;
-        }
-        setTimeout(() => { btn.textContent = orig; }, 1600);
-      });
-    });
-
-    // Disabled heavy cursor spotlight for smooth 60 FPS on integrated GPUs
-
-    // Scroll reveals
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(en => {
-        if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
-      });
-    }, { threshold: 0.1 });
-    document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+    audioBtn.addEventListener("click", smartToggleDisc);
+    mcDiscToggle.addEventListener("click", smartToggleDisc);
 
     // --- Minecraft-style Welcome Flow + Confetti (stored only in localStorage) ---
     const VISITOR_KEY = "bothballs_visitor_name";
