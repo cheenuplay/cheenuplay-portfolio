@@ -55,8 +55,11 @@ export async function requirePortfolioAdmin(req) {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (adminErr || !adminRow) {
-    return { error: "Access denied: not in portfolio_admins", status: 403 };
+  if (adminErr) {
+    return { error: `Admin lookup failed: ${adminErr.message} (code: ${adminErr.code || "unknown"})`, status: 500 };
+  }
+  if (!adminRow) {
+    return { error: `Access denied: UID ${user.id} (${user.email}) is not in portfolio_admins`, status: 403 };
   }
 
   return { supabase, user };
