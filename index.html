@@ -62,14 +62,74 @@
       margin: 0 auto;
     }
 
-    /* Nav */
+    /* Nav (auto-hides on scroll down, reappears on scroll up) */
     header {
       position: sticky;
       top: 0;
       z-index: 40;
       background: rgba(5, 8, 15, 0.96);
       border-bottom: 1px solid var(--border);
+      transition: transform 0.28s ease;
     }
+    header.nav-hidden {
+      transform: translateY(-105%);
+    }
+    .alerts-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .alerts-nudge {
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      z-index: 60;
+      background: #0b1220;
+      border: 2px solid var(--amber);
+      color: var(--amber);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      line-height: 1.35;
+      padding: 0.45rem 0.65rem;
+      border-radius: 10px;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    .alerts-nudge::before {
+      content: "";
+      position: absolute;
+      top: -7px;
+      right: 22px;
+      width: 10px;
+      height: 10px;
+      background: #0b1220;
+      border-left: 2px solid var(--amber);
+      border-top: 2px solid var(--amber);
+      transform: rotate(45deg);
+    }
+    .alerts-nudge.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .alerts-nudge-txt { cursor: pointer; }
+    .alerts-nudge-x {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      line-height: 1;
+      padding: 0 0 0 0.15rem;
+    }
+    .alerts-nudge-x:hover { color: var(--text); }
     .nav {
       display: flex;
       align-items: center;
@@ -1105,7 +1165,13 @@
         <a href="#journey" class="hide-sm">Origin</a>
         <a href="#connect">Connect</a>
         <a href="#vault" class="hide-sm">Vault</a>
-        <button id="chaosBtn" class="chaos-btn" type="button" title="Optional goofy notifications from Saksham — turn off anytime">⚡ Alerts</button>
+        <span class="alerts-wrap">
+          <button id="chaosBtn" class="chaos-btn" type="button" title="Optional goofy notifications from Saksham — turn off anytime">⚡ Alerts</button>
+          <span id="alertsNudge" class="alerts-nudge" role="status" aria-live="polite">
+            <span id="alertsNudgeTxt" class="alerts-nudge-txt">↑ turn on alerts for idk something?</span>
+            <button id="alertsNudgeX" class="alerts-nudge-x" type="button" aria-label="Dismiss">×</button>
+          </span>
+        </span>
         <button id="audioToggle" class="audio-btn" type="button" title="Play/Pause: no title at all — cheenuplay (YouTube loop)">♪ Disc: Ready</button>
       </nav>
     </div>
@@ -2589,6 +2655,66 @@
         playClickTick();
       });
     });
+
+    // --- Auto-hide nav on scroll down + 5s "turn on alerts" pointer nudge ---
+    const siteHeader = document.querySelector("header");
+    const alertsNudge = document.getElementById("alertsNudge");
+    const alertsNudgeTxt = document.getElementById("alertsNudgeTxt");
+    const alertsNudgeX = document.getElementById("alertsNudgeX");
+    let lastScrollY = window.scrollY || 0;
+    let nudgeTimer = null;
+    let nudgeDismissed = false;
+
+    function hideAlertsNudge() {
+      if (alertsNudge) alertsNudge.classList.remove("show");
+    }
+
+    function armAlertsNudgeTimer() {
+      if (nudgeTimer) { clearTimeout(nudgeTimer); nudgeTimer = null; }
+      if (nudgeDismissed || !chaosBtn || chaosBtn.classList.contains("on")) return;
+      if (siteHeader && siteHeader.classList.contains("nav-hidden")) return;
+      nudgeTimer = setTimeout(() => {
+        if (nudgeDismissed || chaosBtn.classList.contains("on")) return;
+        if (siteHeader.classList.contains("nav-hidden")) return;
+        if (welcomeOverlay && welcomeOverlay.classList.contains("open")) {
+          // Wait until welcome overlay closes, then re-arm!
+          armAlertsNudgeTimer();
+          return;
+        }
+        alertsNudge.classList.add("show");
+      }, 5000);
+    }
+
+    alertsNudgeTxt.addEventListener("click", () => {
+      hideAlertsNudge();
+      nudgeDismissed = true;
+      chaosBtn.click();
+    });
+    alertsNudgeX.addEventListener("click", (e) => {
+      e.stopPropagation();
+      hideAlertsNudge();
+      nudgeDismissed = true;
+    });
+    chaosBtn.addEventListener("click", () => {
+      hideAlertsNudge();
+      nudgeDismissed = true;
+    });
+
+    window.addEventListener("scroll", () => {
+      const y = window.scrollY || 0;
+      if (y > 72 && y > lastScrollY + 4) {
+        siteHeader.classList.add("nav-hidden");
+        hideAlertsNudge();
+        if (nudgeTimer) { clearTimeout(nudgeTimer); nudgeTimer = null; }
+      } else if (y < 48 || y < lastScrollY - 4) {
+        const wasHidden = siteHeader.classList.contains("nav-hidden");
+        siteHeader.classList.remove("nav-hidden");
+        if (wasHidden) armAlertsNudgeTimer();
+      }
+      lastScrollY = y;
+    }, { passive: true });
+
+    armAlertsNudgeTimer();
 
     render("all");
   </script>

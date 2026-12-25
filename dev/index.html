@@ -205,6 +205,7 @@
         <a href="/" class="btn btn-sm">/</a>
         <a href="/home" class="btn btn-sm">/home</a>
         <button id="refreshBtn" class="btn btn-sm hidden" type="button">Refresh</button>
+        <span id="refreshStatus" class="mono" style="font-size:0.72rem; color:var(--muted);"></span>
         <button id="logoutBtn" class="btn btn-sm hidden" type="button">Sign Out</button>
       </div>
     </div>
@@ -344,6 +345,8 @@
     let currentToken = null;
     let allVisitors = [];
     let routeFilter = "all";
+    let lastSnapshot = null;
+    const refreshStatus = document.getElementById("refreshStatus");
 
     function routeBadge(route) {
       return route === "/home"
@@ -454,12 +457,22 @@
       });
     }
 
-    async function loadOverview() {
+    async function loadOverview(isManualRefresh = false) {
       loginStatus.textContent = "";
+      if (isManualRefresh) {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = "Refreshing…";
+        refreshStatus.style.color = "var(--muted)";
+        refreshStatus.textContent = "";
+      }
       const res = await fetch("/api/dev/overview", {
         headers: { Authorization: `Bearer ${currentToken}` },
       });
       const json = await res.json().catch(() => ({}));
+      if (isManualRefresh) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "Refresh";
+      }
 
       if (!res.ok) {
         dashView.classList.add("hidden");
@@ -479,7 +492,48 @@
       refreshBtn.classList.remove("hidden");
       logoutBtn.classList.remove("hidden");
 
+      const prev = lastSnapshot;
       allVisitors = json.visitors || [];
+      const curVisitorMap = new Map(allVisitors.map((v) => [v.id, v]));
+      const curVisitSum = allVisitors.reduce((acc, v) => acc + (v.visit_count || 1), 0);
+      const curSubs = json.stats.activeSubscribers || 0;
+      const curLogs = (json.logs || []).length;
+
+      if (isManualRefresh && prev) {
+        let newVisitors = 0;
+        for (const id of curVisitorMap.keys()) {
+          if (!prev.visitorIds.has(id)) newVisitors++;
+        }
+        const deltaVisits = Math.max(0, curVisitSum - prev.visitSum);
+        const deltaSubs = curSubs - prev.subs;
+        const deltaLogs = Math.max(0, curLogs - prev.logs);
+        const parts = [];
+        if (newVisitors > 0) parts.push(`+${newVisitors} new visitor${newVisitors === 1 ? "" : "s"}`);
+        if (deltaVisits > 0 && deltaVisits > newVisitors) {
+          const extra = deltaVisits - newVisitors;
+          parts.push(`+${extra} returning visit${extra === 1 ? "" : "s"}`);
+        }
+        if (deltaSubs !== 0) parts.push(`${deltaSubs > 0 ? "+" : ""}${deltaSubs} subscriber${Math.abs(deltaSubs) === 1 ? "" : "s"}`);
+        if (deltaLogs > 0) parts.push(`+${deltaLogs} push log${deltaLogs === 1 ? "" : "s"}`);
+        const tNow = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        if (parts.length) {
+          refreshStatus.style.color = "var(--mint)";
+          refreshStatus.textContent = `Updated: ${parts.join(", ")}`;
+        } else {
+          refreshStatus.style.color = "var(--muted)";
+          refreshStatus.textContent = `Nothing new to refresh (${tNow})`;
+        }
+      } else if (isManualRefresh) {
+        refreshStatus.style.color = "var(--mint)";
+        refreshStatus.textContent = "Loaded latest data";
+      }
+
+      lastSnapshot = {
+        visitorIds: new Set(curVisitorMap.keys()),
+        visitSum: curVisitSum,
+        subs: curSubs,
+        logs: curLogs,
+      };
       const rootCount = allVisitors.filter((v) => v.route !== "/home").length;
       const homeCount = allVisitors.filter((v) => v.route === "/home").length;
       const rootSubs = allVisitors.filter((v) => v.route !== "/home" && v.has_push).length;
@@ -586,7 +640,7 @@
       }
     });
 
-    refreshBtn.addEventListener("click", loadOverview);
+    refreshBtn.addEventListener("click", () => loadOverview(true));
     logoutBtn.addEventListener("click", async () => {
       await supabase.auth.signOut();
       currentToken = null;
