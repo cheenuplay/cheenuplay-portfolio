@@ -70,6 +70,11 @@
     .badge.amber { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
     .badge.blue { color: var(--blue); border-color: rgba(96, 165, 250, 0.35); background: rgba(96, 165, 250, 0.08); }
     .badge.rose { color: var(--rose); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.08); }
+    .badge.purple { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.38); background: rgba(196, 181, 253, 0.1); }
+    .filter-row { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+    .tab-btn { font-family: var(--mono); font-size: 0.72rem; padding: 0.32rem 0.7rem; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); color: var(--muted); cursor: pointer; }
+    .tab-btn.active { background: var(--mint); border-color: var(--mint); color: #03150e; font-weight: 600; }
+    .stat .split { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); margin-top: 0.25rem; }
 
     .btn {
       font-family: var(--sans);
@@ -234,10 +239,10 @@
     <!-- Dashboard View -->
     <div id="dashView" class="hidden">
       <div class="stats">
-        <div class="stat"><div class="num" id="stTotal">0</div><div class="lbl">UUID Visitors</div></div>
+        <div class="stat"><div class="num" id="stTotal">0</div><div class="lbl">UUID Visitors</div><div class="split" id="stSplit">/ : 0 · /home : 0</div></div>
         <div class="stat"><div class="num" id="stReturn">0</div><div class="lbl">Returning</div></div>
         <div class="stat"><div class="num" id="stVip" style="color:var(--amber);">0</div><div class="lbl">VIP Cat Hits</div></div>
-        <div class="stat"><div class="num" id="stPush" style="color:var(--mint);">0</div><div class="lbl">Chaos Subs</div></div>
+        <div class="stat"><div class="num" id="stPush" style="color:var(--mint);">0</div><div class="lbl">Chaos Subs</div><div class="split" id="stPushSplit">/ : 0 · /home : 0</div></div>
       </div>
 
       <div class="layout">
@@ -276,7 +281,12 @@
           <!-- Visitors Table -->
           <section class="panel">
             <h2>Visitor Spawn Log <span class="badge blue">UUID Only · No IPs</span></h2>
-            <p class="sub">Latest 200 visitors tracked by random browser UUID.</p>
+            <p class="sub">Differentiates <strong>/ (cheenuplay)</strong> vs <strong>/home (bothballs)</strong> visitors with separate UUIDs.</p>
+            <div class="filter-row" id="routeFilters">
+              <button class="tab-btn active" type="button" data-route="all">All</button>
+              <button class="tab-btn" type="button" data-route="/">/ · cheenuplay</button>
+              <button class="tab-btn" type="button" data-route="/home">/home · bothballs</button>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -332,6 +342,64 @@
 
     let supabase = null;
     let currentToken = null;
+    let allVisitors = [];
+    let routeFilter = "all";
+
+    function routeBadge(route) {
+      return route === "/home"
+        ? el("span", "/home · bothballs", "badge purple")
+        : el("span", "/ · cheenuplay", "badge mint");
+    }
+
+    function renderVisitorsTable() {
+      const vBody = document.getElementById("visitorsBody");
+      const vEmpty = document.getElementById("visitorsEmpty");
+      vBody.textContent = "";
+      const list = routeFilter === "all"
+        ? allVisitors
+        : allVisitors.filter((v) => (v.route || "/") === routeFilter);
+      if (!list.length) {
+        vEmpty.classList.remove("hidden");
+        return;
+      }
+      vEmpty.classList.add("hidden");
+      for (const v of list) {
+        const tr = document.createElement("tr");
+        const tdName = document.createElement("td");
+        tdName.appendChild(el("strong", v.display_name));
+        if (v.is_vip) {
+          tdName.appendChild(document.createTextNode(" "));
+          tdName.appendChild(el("span", "VIP CAT", "badge amber"));
+        }
+        const tdRoute = document.createElement("td");
+        tdRoute.appendChild(routeBadge(v.route));
+        const tdVisits = el("td", String(v.visit_count || 1), "mono");
+        const tdPush = document.createElement("td");
+        tdPush.appendChild(el("span", v.has_push ? "ON" : "OFF", v.has_push ? "badge mint" : "badge"));
+        const tdSeen = el("td", fmtTime(v.last_seen_at), "mono");
+        const tdAct = document.createElement("td");
+        if (v.has_push) {
+          const btn = el("button", "Target", "btn btn-sm");
+          btn.type = "button";
+          btn.addEventListener("click", () => {
+            targetSelect.value = v.id;
+            document.getElementById("pushTitle").focus();
+          });
+          tdAct.appendChild(btn);
+        }
+        tr.append(tdName, tdRoute, tdVisits, tdPush, tdSeen, tdAct);
+        vBody.appendChild(tr);
+      }
+    }
+
+    document.querySelectorAll("#routeFilters .tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#routeFilters .tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        routeFilter = btn.dataset.route;
+        renderVisitorsTable();
+      });
+    });
 
     function fmtTime(iso) {
       if (!iso) return "—";
@@ -411,56 +479,37 @@
       refreshBtn.classList.remove("hidden");
       logoutBtn.classList.remove("hidden");
 
+      allVisitors = json.visitors || [];
+      const rootCount = allVisitors.filter((v) => v.route !== "/home").length;
+      const homeCount = allVisitors.filter((v) => v.route === "/home").length;
+      const rootSubs = allVisitors.filter((v) => v.route !== "/home" && v.has_push).length;
+      const homeSubs = allVisitors.filter((v) => v.route === "/home" && v.has_push).length;
+
       document.getElementById("stTotal").textContent = json.stats.totalVisitors;
+      document.getElementById("stSplit").textContent = `/ : ${rootCount} · /home : ${homeCount}`;
       document.getElementById("stReturn").textContent = json.stats.returningVisitors;
       document.getElementById("stVip").textContent = json.stats.vipVisitors;
       document.getElementById("stPush").textContent = json.stats.activeSubscribers;
+      document.getElementById("stPushSplit").textContent = `/ : ${rootSubs} · /home : ${homeSubs}`;
 
-      // Visitors table & target dropdown
-      const vBody = document.getElementById("visitorsBody");
-      const vEmpty = document.getElementById("visitorsEmpty");
-      vBody.textContent = "";
       targetSelect.textContent = "";
       const allOpt = el("option", "All active Chaos Subscribers");
       allOpt.value = "";
-      targetSelect.appendChild(allOpt);
+      const rootOpt = el("option", `All / (cheenuplay) subscribers (${rootSubs})`);
+      rootOpt.value = "route:/";
+      const homeOpt = el("option", `All /home (bothballs) subscribers (${homeSubs})`);
+      homeOpt.value = "route:/home";
+      targetSelect.append(allOpt, rootOpt, homeOpt);
 
-      if (!json.visitors.length) {
-        vEmpty.classList.remove("hidden");
-      } else {
-        vEmpty.classList.add("hidden");
-        for (const v of json.visitors) {
-          const tr = document.createElement("tr");
-          const tdName = document.createElement("td");
-          tdName.appendChild(el("strong", v.display_name));
-          if (v.is_vip) {
-            tdName.appendChild(document.createTextNode(" "));
-            tdName.appendChild(el("span", "VIP CAT", "badge amber"));
-          }
-          const tdRoute = el("td");
-          tdRoute.appendChild(el("span", v.route, "badge blue"));
-          const tdVisits = el("td", String(v.visit_count || 1), "mono");
-          const tdPush = el("td");
-          tdPush.appendChild(el("span", v.has_push ? "ON" : "OFF", v.has_push ? "badge mint" : "badge"));
-          const tdSeen = el("td", fmtTime(v.last_seen_at), "mono");
-          const tdAct = el("td");
-          if (v.has_push) {
-            const btn = el("button", "Target", "btn btn-sm");
-            btn.type = "button";
-            btn.addEventListener("click", () => {
-              targetSelect.value = v.id;
-              document.getElementById("pushTitle").focus();
-            });
-            tdAct.appendChild(btn);
-
-            const opt = el("option", `${v.display_name} (${v.route})`);
-            opt.value = v.id;
-            targetSelect.appendChild(opt);
-          }
-          tr.append(tdName, tdRoute, tdVisits, tdPush, tdSeen, tdAct);
-          vBody.appendChild(tr);
+      for (const v of allVisitors) {
+        if (v.has_push) {
+          const opt = el("option", `${v.display_name} — ${v.route === "/home" ? "/home (bothballs)" : "/ (cheenuplay)"}`);
+          opt.value = v.id;
+          targetSelect.appendChild(opt);
         }
       }
+
+      renderVisitorsTable();
 
       // Logs table
       const lBody = document.getElementById("logsBody");
@@ -513,7 +562,8 @@
             Authorization: `Bearer ${currentToken}`,
           },
           body: JSON.stringify({
-            targetVisitorId: targetSelect.value || "",
+            targetVisitorId: targetSelect.value.startsWith("route:") ? "" : (targetSelect.value || ""),
+            targetRoute: targetSelect.value.startsWith("route:") ? targetSelect.value.slice(6) : "",
             title: document.getElementById("pushTitle").value.trim(),
             body: document.getElementById("pushBody").value.trim(),
             url: document.getElementById("pushUrl").value,

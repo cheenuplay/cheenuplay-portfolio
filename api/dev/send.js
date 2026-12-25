@@ -27,6 +27,7 @@ export default async function handler(req, res) {
     const message = typeof body.body === "string" ? body.body.trim().slice(0, 240) : "";
     const url = typeof body.url === "string" && body.url.startsWith("/") ? body.url.slice(0, 120) : "/";
     const targetVisitorId = typeof body.targetVisitorId === "string" ? body.targetVisitorId.trim() : "";
+    const targetRoute = body.targetRoute === "/" || body.targetRoute === "/home" ? body.targetRoute : "";
 
     if (!title || !message) {
       return res.status(400).json({ error: "Title and message are required" });
@@ -42,6 +43,8 @@ export default async function handler(req, res) {
 
     if (targetVisitorId) {
       query = query.eq("visitor_id", targetVisitorId);
+    } else if (targetRoute) {
+      query = query.eq("route", targetRoute);
     }
 
     const { data: subs, error: subsErr } = await query;

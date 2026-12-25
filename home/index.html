@@ -2275,7 +2275,8 @@
     }
 
     function getVisitorUuid() {
-      const k = "portfolio_visitor_uuid";
+      // Separate UUID key for /home so visiting both / and /home records distinct rows
+      const k = "portfolio_visitor_uuid_home";
       try {
         let id = localStorage.getItem(k);
         if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
