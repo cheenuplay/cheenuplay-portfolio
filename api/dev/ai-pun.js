@@ -1,20 +1,26 @@
 import { requirePortfolioAdmin } from "../_lib/supabase.js";
 
 function fallbackPun(now) {
-  const hour = now.getHours();
+  const hour = Number(
+    now.toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" })
+  );
   const day = now.toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Kolkata" });
-  const month = now.getMonth() + 1;
-  const date = now.getDate();
+  const month = Number(now.toLocaleString("en-US", { month: "numeric", timeZone: "Asia/Kolkata" }));
+  const date = Number(now.toLocaleString("en-US", { day: "numeric", timeZone: "Asia/Kolkata" }));
 
-  if (month === 12 && date === 25) return "Yule be sorry if you don't drink water today.";
-  if (month === 12 && date === 26) return `Happy ${day} — still unwrapping bugs, zero return policy.`;
-  if (month === 12 && date >= 30) return "Leaving bugs in this year, shipping fresh ones next year.";
-  if (month === 1 && date === 1) return "New year, same 8gb RAM screaming for mercy.";
-  if (hour >= 0 && hour < 5) return `It's ${day} at owl-o'clock. Go sleep before your RAM does.`;
-  if (hour < 12) return `Good ${day} morning — espresso yourself before compiling.`;
-  if (hour < 17) return `${day} afternoon check: hydrate or dye-drate (just kidding, drink water).`;
-  if (hour < 21) return `Evening ${day} vibe: bug-free code is just a myth we tell ourselves.`;
-  return `Late ${day} ping: save your work before Windows updates itself.`;
+  const pools = [
+    month === 12 && date === 25 ? "Yule be sorry if you don't drink water today." : "",
+    month === 12 && date === 26 ? `Happy ${day} — still unwrapping bugs, zero return policy.` : "",
+    month === 12 && date >= 30 ? "Leaving bugs in this year, shipping fresh ones next year." : "",
+    month === 1 && date === 1 ? "New year, same 8gb RAM screaming for mercy." : "",
+    hour < 5 ? `It's ${day} at owl-o'clock. Go sleep before your RAM does.` : "",
+    hour >= 5 && hour < 12 ? `Good ${day} morning — espresso yourself before compiling.` : "",
+    hour >= 12 && hour < 17 ? `${day} afternoon check: hydrate or dye-drate.` : "",
+    hour >= 17 && hour < 21 ? `Evening ${day} vibe: bug-free code is a bedtime story.` : "",
+    hour >= 21 ? `Late ${day} ping: save your work before Windows updates itself.` : "",
+  ].filter(Boolean);
+
+  return pools[Math.floor(Math.random() * pools.length)] || "Stay hydrated and push to main responsibly.";
 }
 
 export default async function handler(req, res) {
@@ -43,35 +49,35 @@ export default async function handler(req, res) {
       timeZone: "Asia/Kolkata",
     });
 
-    const prompt = `Write ONE short, witty, cheesy pun or dad-joke notification message (max 16 words) inspired by the current date and time: ${istTime} on ${istDate}. Lighthearted friend vibe. Output ONLY the joke text, no quotes or hashtags.`;
-    const apiUrl = `https://text.pollinations.ai/${encodeURIComponent(prompt)}?seed=${Date.now()}`;
+    const title = `Chaos Check · ${istTime}`;
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
-    let pun = "";
-    let source = "pollinations";
-
+    // Try free, fast JokeAPI first on the server (Pollinations rate-limits shared datacenter IPs to 1/45s)
     try {
-      const resp = await fetch(apiUrl, { signal: controller.signal });
-      if (resp.ok) {
-        const text = (await resp.text()).trim().replace(/^["']|["']$/g, "");
-        if (text && text.length <= 220 && !text.startsWith("<")) {
-          pun = text;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const jResp = await fetch(
+        "https://v2.jokeapi.dev/joke/Pun,Programming?blacklistFlags=nsfw,religious,political,racist,sexist,explicit&type=single",
+        { signal: controller.signal }
+      );
+      clearTimeout(timer);
+      if (jResp.ok) {
+        const jData = await jResp.json();
+        const joke = typeof jData?.joke === "string" ? jData.joke.replace(/\s+/g, " ").trim() : "";
+        if (joke && joke.length <= 220) {
+          return res.status(200).json({ ok: true, title, body: joke, source: "jokeapi", istDate, istTime });
         }
       }
-    } catch {
-      // Fall back gracefully below
-    } finally {
-      clearTimeout(timer);
-    }
+    } catch {}
 
-    if (!pun) {
-      pun = fallbackPun(now);
-      source = "fallback";
-    }
-
-    const title = `Chaos Check · ${istTime}`;
-    return res.status(200).json({ ok: true, title, body: pun, source, istDate, istTime });
+    // Final guaranteed fallback
+    return res.status(200).json({
+      ok: true,
+      title,
+      body: fallbackPun(now),
+      source: "fallback",
+      istDate,
+      istTime,
+    });
   } catch (err) {
     console.error("ai-pun error:", err.message);
     return res.status(500).json({ error: "Failed to generate pun" });

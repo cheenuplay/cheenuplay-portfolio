@@ -781,6 +781,52 @@
       aiPunBtn.textContent = "Generating…";
       sendStatus.className = "status";
       sendStatus.textContent = "";
+
+      const now = new Date();
+      const istDate = now.toLocaleDateString("en-US", {
+        weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Kolkata"
+      });
+      const istTime = now.toLocaleTimeString("en-US", {
+        hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata"
+      });
+      const title = `Chaos Check · ${istTime}`;
+
+      // 1) Try free Pollinations AI directly from YOUR browser IP (avoids Vercel shared-IP 1/45s cap!)
+      let aiText = "";
+      let aiNote = "";
+      try {
+        const prompt = `Write ONE short, witty, cheesy pun or dad-joke notification message (max 16 words) inspired by the current date and time: ${istTime} on ${istDate}. Lighthearted friend vibe. Output ONLY the joke text, no quotes or hashtags.`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 9000);
+        const pResp = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}?seed=${Date.now()}`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (pResp.ok) {
+          const raw = (await pResp.text()).trim().replace(/^["']|["']$/g, "");
+          if (raw && raw.length <= 220 && !raw.startsWith("<") && !/free limit reached/i.test(raw)) {
+            aiText = raw;
+          } else {
+            aiNote = "Pollinations cooldown";
+          }
+        } else {
+          aiNote = `Pollinations HTTP ${pResp.status}`;
+        }
+      } catch {
+        aiNote = "Pollinations blocked/slow";
+      }
+
+      if (aiText) {
+        document.getElementById("pushTitle").value = title;
+        document.getElementById("pushBody").value = aiText;
+        sendStatus.className = "status ok";
+        sendStatus.textContent = `Generated via Pollinations AI (${istTime} IST)`;
+        aiPunBtn.disabled = false;
+        aiPunBtn.textContent = "✨ AI Time Pun";
+        return;
+      }
+
+      // 2) Automatic fallback to /api/dev/ai-pun (JokeAPI -> local time pun)
       try {
         const res = await fetch("/api/dev/ai-pun", {
           headers: { Authorization: `Bearer ${currentToken}` },
@@ -790,12 +836,13 @@
           sendStatus.className = "status err";
           sendStatus.textContent = json.error || "Pun generator failed";
         } else {
-          document.getElementById("pushTitle").value = json.title || "Chaos Check";
+          document.getElementById("pushTitle").value = json.title || title;
           document.getElementById("pushBody").value = json.body || "";
           sendStatus.className = "status ok";
-          sendStatus.textContent = json.source === "pollinations"
-            ? `Generated via free AI (Pollinations · ${json.istTime} IST)`
-            : `Generated via local fallback (${json.istTime} IST)`;
+          const reason = aiNote ? ` · ${aiNote}` : "";
+          sendStatus.textContent = json.source === "jokeapi"
+            ? `Generated via JokeAPI (${json.istTime} IST${reason})`
+            : `Local time fallback (${json.istTime} IST${reason})`;
         }
       } catch {
         sendStatus.className = "status err";
