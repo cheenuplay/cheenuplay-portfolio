@@ -291,12 +291,19 @@
               <label for="pushBody">Message</label>
               <textarea id="pushBody" maxlength="240" required placeholder="drink water and check out SaveOS v1.6"></textarea>
             </div>
+            <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.85rem;">
+              <button id="aiPunBtn" class="btn btn-sm" type="button" style="border-color:rgba(251,191,36,0.45); color:var(--amber);">✨ AI Time Pun</button>
+              <button id="presetRickroll" class="btn btn-sm" type="button">🎵 Rickroll YT</button>
+              <button id="presetSaveos" class="btn btn-sm" type="button">SaveOS</button>
+            </div>
             <div class="field">
-              <label for="pushUrl">Click URL</label>
-              <select id="pushUrl">
-                <option value="/">/ (cheenuplay)</option>
-                <option value="/home">/home (bothballs)</option>
-              </select>
+              <label for="pushUrl">Click URL (any https:// link or /path)</label>
+              <input id="pushUrl" type="text" maxlength="500" value="/" placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ" />
+            </div>
+            <div class="field">
+              <label for="pushImage">Banner Image URL (optional · direct https:// image)</label>
+              <input id="pushImage" type="url" maxlength="500" placeholder="https://...jpg or .png (no git push needed!)" />
+              <img id="imgPreview" alt="Banner preview" class="hidden" style="width:100%; max-height:130px; object-fit:cover; border-radius:8px; border:1px solid var(--border); margin-top:0.35rem;" />
             </div>
             <button id="sendBtn" class="btn btn-primary" type="submit" style="width:100%;">Send Push Notification</button>
             <div id="sendStatus" class="status"></div>
@@ -718,7 +725,8 @@
             targetRoute: targetSelect.value.startsWith("route:") ? targetSelect.value.slice(6) : "",
             title: document.getElementById("pushTitle").value.trim(),
             body: document.getElementById("pushBody").value.trim(),
-            url: document.getElementById("pushUrl").value,
+            url: document.getElementById("pushUrl").value.trim() || "/",
+            image: document.getElementById("pushImage").value.trim(),
           }),
         });
         const json = await res.json().catch(() => ({}));
@@ -737,6 +745,64 @@
         sendStatus.textContent = "Network error";
       } finally {
         sendBtn.disabled = false;
+      }
+    });
+
+    // Presets, live banner image preview & free open-source AI pun generator
+    const pushUrlEl = document.getElementById("pushUrl");
+    const pushImageEl = document.getElementById("pushImage");
+    const imgPreviewEl = document.getElementById("imgPreview");
+    const aiPunBtn = document.getElementById("aiPunBtn");
+
+    document.getElementById("presetRickroll").addEventListener("click", () => {
+      document.getElementById("pushTitle").value = "Free PC Upgrade Ready?";
+      document.getElementById("pushBody").value = "Claim your surprise link before it expires!";
+      pushUrlEl.value = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    });
+    document.getElementById("presetSaveos").addEventListener("click", () => {
+      document.getElementById("pushTitle").value = "SaveOS check-in";
+      document.getElementById("pushBody").value = "Did you actually save today or just stare at charts?";
+      pushUrlEl.value = "https://saveos.vercel.app";
+    });
+
+    pushImageEl.addEventListener("input", () => {
+      const val = pushImageEl.value.trim();
+      if (val.startsWith("https://") || val.startsWith("/")) {
+        imgPreviewEl.src = val;
+        imgPreviewEl.classList.remove("hidden");
+      } else {
+        imgPreviewEl.classList.add("hidden");
+      }
+    });
+    imgPreviewEl.addEventListener("error", () => imgPreviewEl.classList.add("hidden"));
+
+    aiPunBtn.addEventListener("click", async () => {
+      aiPunBtn.disabled = true;
+      aiPunBtn.textContent = "Generating…";
+      sendStatus.className = "status";
+      sendStatus.textContent = "";
+      try {
+        const res = await fetch("/api/dev/ai-pun", {
+          headers: { Authorization: `Bearer ${currentToken}` },
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          sendStatus.className = "status err";
+          sendStatus.textContent = json.error || "Pun generator failed";
+        } else {
+          document.getElementById("pushTitle").value = json.title || "Chaos Check";
+          document.getElementById("pushBody").value = json.body || "";
+          sendStatus.className = "status ok";
+          sendStatus.textContent = json.source === "pollinations"
+            ? `Generated via free AI (Pollinations · ${json.istTime} IST)`
+            : `Generated via local fallback (${json.istTime} IST)`;
+        }
+      } catch {
+        sendStatus.className = "status err";
+        sendStatus.textContent = "Network error generating pun";
+      } finally {
+        aiPunBtn.disabled = false;
+        aiPunBtn.textContent = "✨ AI Time Pun";
       }
     });
 

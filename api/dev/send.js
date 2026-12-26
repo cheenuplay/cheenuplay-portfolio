@@ -9,6 +9,30 @@ function safeEndpointHost(endpoint) {
   }
 }
 
+function safeClickUrl(raw) {
+  if (typeof raw !== "string") return "/";
+  const u = raw.trim().slice(0, 500);
+  if (!u) return "/";
+  if (u.startsWith("/") && !u.startsWith("//")) return u;
+  try {
+    const parsed = new URL(u);
+    if (parsed.protocol === "https:") return parsed.toString();
+  } catch {}
+  return "/";
+}
+
+function safeImageUrl(raw) {
+  if (typeof raw !== "string") return "";
+  const u = raw.trim().slice(0, 500);
+  if (!u) return "";
+  if (u.startsWith("/") && !u.startsWith("//")) return u;
+  try {
+    const parsed = new URL(u);
+    if (parsed.protocol === "https:") return parsed.toString();
+  } catch {}
+  return "";
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -33,7 +57,8 @@ export default async function handler(req, res) {
     const body = readJsonBody(req);
     const title = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "";
     const message = typeof body.body === "string" ? body.body.trim().slice(0, 240) : "";
-    const url = typeof body.url === "string" && body.url.startsWith("/") ? body.url.slice(0, 120) : "/";
+    const url = safeClickUrl(body.url);
+    const image = safeImageUrl(body.image);
     const targetVisitorId = typeof body.targetVisitorId === "string" ? body.targetVisitorId.trim() : "";
     const targetRoute = body.targetRoute === "/" || body.targetRoute === "/home" ? body.targetRoute : "";
 
@@ -77,14 +102,16 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: "No active valid push subscribers found for target" });
     }
 
-    const payload = JSON.stringify({
+    const payloadObj = {
       title,
       body: message,
       url,
       icon: "/icon-192.png",
       badge: "/badge-96.png",
       tag: `chaos-${Date.now()}`,
-    });
+    };
+    if (image) payloadObj.image = image;
+    const payload = JSON.stringify(payloadObj);
 
     const pushOptions = {
       TTL: 86400, // 24 hours so sleeping devices receive it

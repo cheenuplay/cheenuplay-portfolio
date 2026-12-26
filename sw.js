@@ -42,11 +42,19 @@ self.addEventListener("push", (event) => {
     vibrate: [150, 80, 150],
     data: { url: data.url || "/" },
   };
+  if (typeof data.image === "string" && (data.image.startsWith("https://") || data.image.startsWith("/"))) {
+    options.image = data.image;
+  }
 
-  // Fallback to minimal notification if the OS rejects icon/badge/vibrate options
+  // Fallback without image/icon if an OS rejects the banner image or options
   event.waitUntil(
     self.registration
       .showNotification(title, options)
+      .catch(() => {
+        const simple = { ...options };
+        delete simple.image;
+        return self.registration.showNotification(title, simple);
+      })
       .catch(() =>
         self.registration.showNotification(title, {
           body: data.body || "",
@@ -59,15 +67,21 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = event.notification?.data?.url || "/";
+  const isExternal = targetUrl.startsWith("https://") || targetUrl.startsWith("http://");
+
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    (async () => {
+      if (isExternal) {
+        return self.clients.openWindow(targetUrl);
+      }
+      const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const client of clients) {
         if ("focus" in client) {
-          client.navigate(targetUrl).catch(() => {});
+          await client.navigate(targetUrl).catch(() => {});
           return client.focus();
         }
       }
       return self.clients.openWindow(targetUrl);
-    })
+    })()
   );
 });
