@@ -727,7 +727,9 @@
           sendStatus.textContent = json.error || "Failed to send";
         } else {
           sendStatus.className = "status ok";
-          sendStatus.textContent = `Sent ${json.sentCount} notification(s)` + (json.failedCount ? `, ${json.failedCount} failed` : "");
+          const codes = (json.details || []).map((d) => `${d.ok ? "OK" : "FAIL"}:${d.statusCode}`).join(", ");
+          const delNote = json.expiredDeleted ? `, deleted ${json.expiredDeleted} dead` : "";
+          sendStatus.textContent = `Sent ${json.sentCount}/${json.matchedCount || json.sentCount} notification(s)` + (json.failedCount ? `, ${json.failedCount} failed` : "") + delNote + (codes ? ` [${codes}]` : "");
           await loadOverview();
         }
       } catch {

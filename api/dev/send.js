@@ -1,6 +1,14 @@
 import webpush from "web-push";
 import { isValidUUID, readJsonBody, requirePortfolioAdmin } from "../_lib/supabase.js";
 
+function safeEndpointHost(endpoint) {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return "unknown";
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -13,9 +21,9 @@ export default async function handler(req, res) {
     }
     const { supabase, user } = auth;
 
-    const vapidPublic = process.env.VAPID_PUBLIC_KEY;
-    const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
-    const vapidSubject = process.env.VAPID_SUBJECT || "mailto:cheenuplay@outlook.in";
+    const vapidPublic = (process.env.VAPID_PUBLIC_KEY || "").trim();
+    const vapidPrivate = (process.env.VAPID_PRIVATE_KEY || "").trim();
+    const vapidSubject = (process.env.VAPID_SUBJECT || "mailto:cheenuplay@outlook.in").trim();
     if (!vapidPublic || !vapidPrivate) {
       return res.status(500).json({ error: "VAPID keys not configured on server" });
     }
@@ -36,11 +44,16 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Invalid target visitor UUID" });
     }
 
+    // Never use .single() for broadcasts — filter out non-subscribers / incomplete rows cleanly
     let query = supabase
       .from("portfolio_push_subscriptions")
-      .select("id, endpoint, p256dh, auth")
-      .eq("enabled", true);
+      .select("id, visitor_id, endpoint, p256dh, auth, route")
+      .eq("enabled", true)
+      .not("endpoint", "is", null)
+      .not("p256dh", "is", null)
+      .not("auth", "is", null);
 
+    // Apply target filter ONLY when a target is actually specified
     if (targetVisitorId) {
       query = query.eq("visitor_id", targetVisitorId);
     } else if (targetRoute) {
@@ -50,47 +63,85 @@ export default async function handler(req, res) {
     const { data: subs, error: subsErr } = await query;
     if (subsErr) throw subsErr;
 
-    if (!subs || subs.length === 0) {
-      return res.status(404).json({ error: "No active push subscribers found for target" });
+    const validSubs = (subs || []).filter(
+      (s) =>
+        typeof s.endpoint === "string" &&
+        s.endpoint.startsWith("https://") &&
+        typeof s.p256dh === "string" &&
+        s.p256dh.length > 0 &&
+        typeof s.auth === "string" &&
+        s.auth.length > 0
+    );
+
+    if (validSubs.length === 0) {
+      return res.status(404).json({ error: "No active valid push subscribers found for target" });
     }
 
     const payload = JSON.stringify({
       title,
       body: message,
       url,
-      icon: "/favicon.svg",
-      badge: "/favicon.svg",
+      icon: "/icon-192.png",
+      badge: "/badge-96.png",
+      tag: `chaos-${Date.now()}`,
     });
 
-    let sentCount = 0;
-    let failedCount = 0;
-    const expiredIds = [];
+    const pushOptions = {
+      TTL: 86400, // 24 hours so sleeping devices receive it
+      urgency: "high", // prevents FCM / OS battery throttling from dropping pushes
+    };
 
-    await Promise.all(
-      subs.map(async (sub) => {
-        try {
-          await webpush.sendNotification(
-            {
-              endpoint: sub.endpoint,
-              keys: { p256dh: sub.p256dh, auth: sub.auth },
-            },
-            payload
-          );
-          sentCount++;
-        } catch (err) {
-          failedCount++;
-          if (err?.statusCode === 404 || err?.statusCode === 410) {
-            expiredIds.push(sub.id);
-          }
-        }
+    // Promise.allSettled guarantees one dead/bad sub never kills the batch
+    const results = await Promise.allSettled(
+      validSubs.map(async (sub) => {
+        const resp = await webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.p256dh, auth: sub.auth },
+          },
+          payload,
+          pushOptions
+        );
+        return { id: sub.id, host: safeEndpointHost(sub.endpoint), statusCode: resp?.statusCode || 201 };
       })
     );
 
-    if (expiredIds.length > 0) {
+    let sentCount = 0;
+    let failedCount = 0;
+    const deadIds = [];
+    const details = [];
+
+    results.forEach((result, i) => {
+      const sub = validSubs[i];
+      if (result.status === "fulfilled") {
+        sentCount++;
+        details.push({
+          host: result.value.host,
+          ok: true,
+          statusCode: result.value.statusCode,
+        });
+      } else {
+        failedCount++;
+        const err = result.reason || {};
+        const statusCode = err.statusCode || 0;
+        if (statusCode === 404 || statusCode === 410) {
+          deadIds.push(sub.id);
+        }
+        details.push({
+          host: safeEndpointHost(sub.endpoint),
+          ok: false,
+          statusCode,
+          error: String(err.body || err.message || "Unknown push error").slice(0, 140),
+        });
+      }
+    });
+
+    // Delete permanently expired (404/410) subscriptions instead of leaving dead rows behind
+    if (deadIds.length > 0) {
       await supabase
         .from("portfolio_push_subscriptions")
-        .update({ enabled: false, updated_at: new Date().toISOString() })
-        .in("id", expiredIds);
+        .delete()
+        .in("id", deadIds);
     }
 
     await supabase.from("portfolio_push_logs").insert({
@@ -103,9 +154,16 @@ export default async function handler(req, res) {
       sent_by: user.id,
     });
 
-    return res.status(200).json({ ok: true, sentCount, failedCount, expiredCleaned: expiredIds.length });
+    return res.status(200).json({
+      ok: true,
+      matchedCount: validSubs.length,
+      sentCount,
+      failedCount,
+      expiredDeleted: deadIds.length,
+      details,
+    });
   } catch (err) {
     console.error("dev send error:", err.message);
-    return res.status(500).json({ error: "Failed to send notifications" });
+    return res.status(500).json({ error: err.message || "Failed to send notifications" });
   }
 }

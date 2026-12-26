@@ -2625,6 +2625,7 @@
       if (location.protocol === "file:" || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
       try {
         const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+        if (reg) reg.update().catch(() => {});
         const sub = reg ? await reg.pushManager.getSubscription() : null;
         setChaosUI(!!sub);
       } catch {}
