@@ -29,9 +29,9 @@ self.addEventListener("push", (event) => {
     } catch {}
   }
 
-  // Always use real PNG icons (SVG icons silently fail on Android/Windows Chrome!)
-  const icon = typeof data.icon === "string" && data.icon.endsWith(".png") ? data.icon : "/icon-192.png";
-  const badge = typeof data.badge === "string" && data.badge.endsWith(".png") ? data.badge : "/badge-96.png";
+  // Always use real local PNG icons (no external image links needed!)
+  const icon = "/icon-192.png";
+  const badge = "/badge-96.png";
   const title = data.title || "Chaos Alert";
   const options = {
     body: data.body || "",
@@ -42,11 +42,10 @@ self.addEventListener("push", (event) => {
     vibrate: [150, 80, 150],
     data: { url: data.url || "/" },
   };
-  if (typeof data.image === "string" && (data.image.startsWith("https://") || data.image.startsWith("/"))) {
+  if (typeof data.image === "string" && data.image.startsWith("/") && !data.image.startsWith("//")) {
     options.image = data.image;
   }
 
-  // Fallback without image/icon if an OS rejects the banner image or options
   event.waitUntil(
     self.registration
       .showNotification(title, options)
@@ -67,21 +66,23 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = event.notification?.data?.url || "/";
+
+  // Call clients.openWindow directly (no async wrapper!) so browsers preserve the click gesture
   const isExternal = targetUrl.startsWith("https://") || targetUrl.startsWith("http://");
+  if (isExternal) {
+    event.waitUntil(self.clients.openWindow(targetUrl));
+    return;
+  }
 
   event.waitUntil(
-    (async () => {
-      if (isExternal) {
-        return self.clients.openWindow(targetUrl);
-      }
-      const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if ("focus" in client) {
-          await client.navigate(targetUrl).catch(() => {});
+        if ("focus" in client && client.url.startsWith(self.location.origin)) {
+          client.navigate(targetUrl).catch(() => {});
           return client.focus();
         }
       }
       return self.clients.openWindow(targetUrl);
-    })()
+    })
   );
 });

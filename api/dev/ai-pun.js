@@ -1,6 +1,6 @@
 import { requirePortfolioAdmin } from "../_lib/supabase.js";
 
-function fallbackPun(now) {
+function pickLocalPun(now) {
   const hour = Number(
     now.toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" })
   );
@@ -8,19 +8,72 @@ function fallbackPun(now) {
   const month = Number(now.toLocaleString("en-US", { month: "numeric", timeZone: "Asia/Kolkata" }));
   const date = Number(now.toLocaleString("en-US", { day: "numeric", timeZone: "Asia/Kolkata" }));
 
-  const pools = [
-    month === 12 && date === 25 ? "Yule be sorry if you don't drink water today." : "",
-    month === 12 && date === 26 ? `Happy ${day} — still unwrapping bugs, zero return policy.` : "",
-    month === 12 && date >= 30 ? "Leaving bugs in this year, shipping fresh ones next year." : "",
-    month === 1 && date === 1 ? "New year, same 8gb RAM screaming for mercy." : "",
-    hour < 5 ? `It's ${day} at owl-o'clock. Go sleep before your RAM does.` : "",
-    hour >= 5 && hour < 12 ? `Good ${day} morning — espresso yourself before compiling.` : "",
-    hour >= 12 && hour < 17 ? `${day} afternoon check: hydrate or dye-drate.` : "",
-    hour >= 17 && hour < 21 ? `Evening ${day} vibe: bug-free code is a bedtime story.` : "",
-    hour >= 21 ? `Late ${day} ping: save your work before Windows updates itself.` : "",
-  ].filter(Boolean);
+  const pools = [];
 
-  return pools[Math.floor(Math.random() * pools.length)] || "Stay hydrated and push to main responsibly.";
+  if (month === 12 && date === 25) {
+    pools.push(
+      "Yule be sorry if you don't drink water today.",
+      "Santa checked the logs — you pushed straight to main."
+    );
+  }
+  if (month === 12 && date === 26) {
+    pools.push(
+      `Happy ${day} — still unwrapping bugs, zero return policy.`,
+      "Boxing Day energy: putting my broken code back in a box."
+    );
+  }
+  if (month === 12 && date >= 27 && date <= 31) {
+    pools.push(
+      "Leaving old bugs in this year, shipping fresh ones next year.",
+      "New year's resolution: finally fix that one CSS line."
+    );
+  }
+  if (month === 1 && date === 1) {
+    pools.push(
+      "New year, same 8gb RAM screaming for mercy.",
+      "365 new days to say 'I'll refactor it tomorrow'."
+    );
+  }
+
+  if (hour < 5) {
+    pools.push(
+      `It's ${day} at owl-o'clock. Go sleep before your RAM does.`,
+      "3am debugging hits different (because nothing works).",
+      "Even Chrome gave up on your tabs. Sleep."
+    );
+  } else if (hour < 12) {
+    pools.push(
+      `Good ${day} morning — espresso yourself before compiling.`,
+      `${day} AM check: hydrate first, break prod second.`,
+      "Rise and grind — or rise and scroll for 40 minutes."
+    );
+  } else if (hour < 17) {
+    pools.push(
+      `${day} afternoon check: hydrate or dye-drate.`,
+      "Afternoon productivity is just staring at the screen thoughtfully.",
+      "Quick reminder: drink water, fix your posture, close 12 Chrome tabs."
+    );
+  } else if (hour < 21) {
+    pools.push(
+      `Evening ${day} vibe: bug-free code is a bedtime story.`,
+      "Golden hour? Nah, glowing VS Code hour.",
+      "Still building on 8gb RAM and pure vibes."
+    );
+  } else {
+    pools.push(
+      `Late ${day} ping: save your work before Windows updates itself.`,
+      "Night shift check: drink water, not cold coffee from 4pm.",
+      "Just one more commit... (famous last words)."
+    );
+  }
+
+  if (day === "Monday") pools.push("Monday called — I sent it to voicemail.");
+  if (day === "Friday") pools.push("Friday rule: deploy nothing you can't explain.");
+  if (day === "Saturday" || day === "Sunday") {
+    pools.push(`${day} check: touching grass is optional, water is not.`);
+  }
+
+  return pools[Math.floor(Math.random() * pools.length)];
 }
 
 export default async function handler(req, res) {
@@ -49,32 +102,11 @@ export default async function handler(req, res) {
       timeZone: "Asia/Kolkata",
     });
 
-    const title = `Chaos Check · ${istTime}`;
-
-    // Try free, fast JokeAPI first on the server (Pollinations rate-limits shared datacenter IPs to 1/45s)
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      const jResp = await fetch(
-        "https://v2.jokeapi.dev/joke/Pun,Programming?blacklistFlags=nsfw,religious,political,racist,sexist,explicit&type=single",
-        { signal: controller.signal }
-      );
-      clearTimeout(timer);
-      if (jResp.ok) {
-        const jData = await jResp.json();
-        const joke = typeof jData?.joke === "string" ? jData.joke.replace(/\s+/g, " ").trim() : "";
-        if (joke && joke.length <= 220) {
-          return res.status(200).json({ ok: true, title, body: joke, source: "jokeapi", istDate, istTime });
-        }
-      }
-    } catch {}
-
-    // Final guaranteed fallback
     return res.status(200).json({
       ok: true,
-      title,
-      body: fallbackPun(now),
-      source: "fallback",
+      title: `Chaos Check · ${istTime}`,
+      body: pickLocalPun(now),
+      source: "local",
       istDate,
       istTime,
     });
